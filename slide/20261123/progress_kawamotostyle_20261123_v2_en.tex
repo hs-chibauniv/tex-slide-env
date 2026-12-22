@@ -1,0 +1,609 @@
+% Compile from slide/20261123/ (PDF: out/ , other files: build/):
+%   ../lualatex-dated.sh -synctex=1 -interaction=nonstopmode -file-line-error -output-directory=out progress_kawamotostyle_20261123_v2_en.tex
+\documentclass[aspectratio=169,10pt,t,handout]{beamer}
+\usepackage[en]{labslide}
+\usepackage{multirow}
+\usepackage{adjustbox}
+% Raise every requested font size by 1pt, as in the Japanese deck.
+\makeatletter
+\newdimen\labvtwo@size
+\newskip\labvtwo@skip
+\let\labvtwo@set@fontsize\set@fontsize
+\def\set@fontsize#1#2#3{%
+  \@defaultunits\labvtwo@size#2pt\relax\@nnil
+  \advance\labvtwo@size by 1pt\relax
+  \@defaultunits\labvtwo@skip#3pt\relax\@nnil
+  \advance\labvtwo@skip by 1pt\relax
+  \begingroup
+    \edef\x{\endgroup
+      \noexpand\labvtwo@set@fontsize{\unexpanded{#1}}{\strip@pt\labvtwo@size}{\the\labvtwo@skip}%
+    }\x
+}
+\makeatother
+\usetikzlibrary{fit,backgrounds,calc,positioning}
+
+\makeatletter
+\setlength{\beamer@frametopskip}{0mm}
+\makeatother
+\setbeamertemplate{frametitle}{%
+  \vspace{4.2mm}%
+  {\usebeamerfont{frametitle}\color{ink}\insertframetitle\par}%
+  \vspace{0.4mm}%
+  {\color{ruleblue}\rule{\textwidth}{0.7pt}\par}%
+  \vspace{1.1mm}%
+  \ifx\insertframesubtitle\@empty\else
+    {\footnotesize\color{muted}\insertframesubtitle\par}%
+    \vspace{1.2mm}%
+  \fi
+}
+
+\definecolor{cviolet}{HTML}{F3E8F6}
+\definecolor{cviolettt}{HTML}{7A458E}
+\definecolor{cred}{HTML}{F8E6E6}
+\definecolor{credtt}{HTML}{C44545}
+\renewcommand{\usecardcolor}[1]{%
+  \def\cardfill{cgreen}%
+  \def\cardtitlec{cgreentt}%
+  \ifstrequal{#1}{red}{%
+    \def\cardfill{cred}%
+    \def\cardtitlec{credtt}%
+  }{}%
+  \ifstrequal{#1}{orange}{%
+    \def\cardfill{corange}%
+    \def\cardtitlec{corangett}%
+  }{}%
+  \ifstrequal{#1}{blue}{%
+    \def\cardfill{cblue}%
+    \def\cardtitlec{cbluett}%
+  }{}%
+  \ifstrequal{#1}{green}{%
+    \def\cardfill{cgreen}%
+    \def\cardtitlec{cgreentt}%
+  }{}%
+  \ifstrequal{#1}{violet}{%
+    \def\cardfill{cviolet}%
+    \def\cardtitlec{cviolettt}%
+  }{}%
+  \ifstrequal{#1}{plain}{%
+    \def\cardfill{cplain}%
+    \def\cardtitlec{cplaintt}%
+  }{}%
+  \ifstrequal{#1}{gray}{%
+    \def\cardfill{cplain}%
+    \def\cardtitlec{cplaintt}%
+  }{}%
+}
+
+\graphicspath{{fig/}}
+
+\kicker{Progress report}
+\title{A local planner for both\\safety and preference}
+\subtitle{Prohibit rays, preference rays, and CBF}
+\date{November 23, 2026}
+
+\newcommand{\li}{%
+  \ifvmode\else\par\fi
+  \noindent\hangindent=1.15em\hangafter=1
+  \makebox[1.15em][l]{\textcolor{ruleblue}{\textbullet}}\ignorespaces}
+\newcommand{\lii}{%
+  \ifvmode\else\par\fi
+  \noindent\hspace{1.0em}\hangindent=2.15em\hangafter=1
+  \makebox[1.05em][l]{\textcolor{muted}{\textendash}}\ignorespaces}
+% Place a non-bulleted equation one level below the bullet list.
+\newcommand{\lieq}[1]{%
+  \par\nobreak\vspace{0.2em}%
+  \noindent\hangindent=2.3em\hangafter=1
+  \hspace*{2.3em}{\footnotesize #1}\par\vspace{0.1em}\ignorespaces}
+
+\newcommand{\cardbalance}{\par\vspace*{-\topskip}\vspace{0pt plus 50fill}}
+\newcommand{\takeawaybalance}[1]{%
+  \par\vspace{0.15em plus 50fill}%
+  \begingroup
+  \setlength{\fboxsep}{5pt}%
+  \noindent\colorbox{ink}{%
+    \parbox[c]{\dimexpr\textwidth-10pt\relax}{%
+      \color{white}\footnotesize #1}}%
+  \endgroup
+}
+
+\RenewDocumentCommand{\infocard}{O{green} o m m}{%
+  \usecardcolor{#1}%
+  \IfValueTF{#2}{\def\cardminh{#2}}{\def\cardminh{0pt}}%
+  \begin{tikzpicture}[baseline=(card.north)]
+    \node[
+      anchor=north west,
+      fill=\cardfill,
+      text width=\dimexpr\linewidth-14pt\relax,
+      minimum height=\cardminh,
+      inner xsep=6.5pt,
+      inner ysep=4pt,
+      align=flush left
+    ] (card) {%
+      {\color{\cardtitlec}\bfseries #3}\par\vspace{0.15em}%
+      {\color{body}\footnotesize #4\par}%
+    };
+  \end{tikzpicture}%
+}
+
+\usepackage{colortbl}
+
+% ---------- Architecture diagram ----------
+% #1 = full (whole) / mid (fade everything except the middle layer) / todo (numbered)
+\newcommand{\archdiagram}[1][full]{%
+  \def\fadeA{fadeoff}%
+  \ifstrequal{#1}{mid}{\def\fadeA{fadeon}}{}%
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1mm, y=1mm,
+      an/.style={rounded corners=1.4pt, line width=0.5pt, align=center,
+        font=\fontsize{5.6}{7}\selectfont, text=ink, minimum height=6mm, inner sep=1.2pt},
+      inp/.style={an, draw=muted, fill=white},
+      nn/.style={an, draw=cbluett, fill=cblue},
+      mp/.style={an, draw=cgreentt, fill=cgreen},
+      tr/.style={an, draw=cviolettt, fill=cviolet},
+      fadeoff/.style={}, fadeon/.style={opacity=0.28},
+      panel/.style={fill=cplain, rounded corners=1.8pt},
+      ar/.style={kwarr, line width=0.45pt},
+      ln/.style={draw=ink, line width=0.45pt},
+      ptitle/.style={font=\fontsize{6}{7}\selectfont\bfseries, align=center},
+      badge/.style={circle, fill=ink, text=white, font=\fontsize{5.5}{6}\selectfont\bfseries, inner sep=1.3pt}
+    ]
+    % Panels (perception = upper, planning = middle, action = lower)
+    \fill[panel] (0,0) rectangle (49.2,-30.5);
+    \fill[panel] (51.2,0) rectangle (137.6,-30.5);
+    \fill[panel] (139.6,0) rectangle (158.3,-30.5);
+    \node[ptitle, text=cbluett, \fadeA] at (24.6,-3.2) {Perception (upper)};
+    \node[ptitle, text=corangett] at (94.4,-3.2) {Planning (middle)};
+    \node[ptitle, text=cgreentt, \fadeA] at (148.95,-3.2) {Action\\(lower)};
+    % Perception
+    \node[inp, text width=18mm, \fadeA] (rgb) at (11.7,-9.5) {RGB};
+    \node[nn, text width=18mm, \fadeA] (vlm) at (11.7,-21.25) {VLM / CNN};
+    \node[mp, text width=21mm] (pmap) at (36,-17.5) {Preference Map};
+    \node[mp, text width=21mm] (hmap) at (36,-25) {Prohibit Map};
+    % Planning
+    \node[inp, text width=18mm] (depth) at (62.9,-9.5) {Depth};
+    \node[tr, text width=12mm] (d1) at (62.9,-17.5) {3D→2D};
+    \node[tr, text width=12mm] (d2) at (62.9,-25) {3D→2D};
+    \node[mp, text width=19mm] (pray) at (82.4,-17.5) {Preference Ray};
+    \node[mp, text width=19mm] (hray) at (82.4,-25) {Prohibit Ray};
+    \node[inp, text width=18mm] (goal) at (110.9,-9.5) {Goal Pose};
+    \node[nn, text width=18mm, minimum height=10mm] (plan) at (110.9,-21.25) {Planner Model\\with CBF};
+    \node[mp, text width=11mm] (vel) at (129.4,-21.25) {Velocity};
+    % Action
+    \node[inp, text width=13mm, \fadeA] (mot) at (148.8,-9.5) {Motor FB};
+    \node[nn, text width=13mm, minimum height=10mm, \fadeA] (uni) at (148.8,-21.25) {Unitree\\RL Walker};
+    % Arrows
+    \draw[ar, \fadeA] (rgb) -- (vlm);
+    \draw[ln, \fadeA] (vlm.east) -- (23.1,-21.25);
+    \draw[ar, \fadeA] (23.1,-21.25) |- (pmap.west);
+    \draw[ar, \fadeA] (23.1,-21.25) |- (hmap.west);
+    % Depth enters both 3D->2D from the left (bus on the left of the 3D->2D boxes).
+    \draw[ln] (depth.west) -- (52.5,-9.5) -- (52.5,-23.2);
+    \draw[ar] (52.5,-18.8) -- (56.9,-18.8);
+    \draw[ar] (52.5,-23.2) -- (56.9,-23.2);
+    % Preference Map -> 3D->2D (hops over the depth bus)
+    \draw[ar] (46.5,-16.2) -- (51.5,-16.2) arc[start angle=180, end angle=0, radius=1] -- (56.9,-16.2);
+    % Prohibit Map -> 3D->2D
+    \draw[ar] (46.5,-26.8) -- (56.9,-26.8);
+    % 3D->2D -> Ray
+    \draw[ar] (d1.east) -- (pray.west);
+    \draw[ar] (d2.east) -- (hray.west);
+    \draw[ln] (pray.east) -- (96.4,-17.5);
+    \draw[ln] (hray.east) -- (96.4,-25);
+    \draw[ar] (96.4,-17.5) |- ($(plan.west)+(0,1.7)$);
+    \draw[ar] (96.4,-25) |- ($(plan.west)+(0,-1.7)$);
+    \draw[ar] (goal) -- (plan);
+    \draw[ar] (plan) -- (vel);
+    \draw[ar, \fadeA] (vel) -- (uni);
+    \draw[ar, \fadeA] (mot) -- (uni);
+    \ifstrequal{#1}{todo}{%
+      \node[badge] at (vlm.north west) {2};
+      \node[badge] at (plan.north west) {1};
+      \node[badge] at (uni.north west) {3};
+    }{}%
+  \end{tikzpicture}}%
+}
+
+% Equations with short notes
+\newcommand{\cit}[1]{{\scriptsize\color{muted}[#1]}}
+% The source line in the footer is set at 7pt (8pt -> 7pt).
+% (In this document \fontsize also gets the +1pt bump, so 6pt becomes 7pt.)
+% \cit inside the source line becomes plain brackets so it follows the footer size.
+\newcommand{\srccit}[1]{[#1]}
+\renewcommand{\source}[1]{\gdef\insertsource{\fontsize{6}{7.5}\selectfont\let\cit\srccit#1}}
+\newcommand{\eqnote}[1]{\par\noindent{\color{muted}\scriptsize #1}\par}
+\newcommand{\eqrow}[2]{%
+  \par\vspace{0.12em}\noindent{\color{muted}\scriptsize #2\par}%
+  \lieq{#1}}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \labtitlepage{}
+\end{frame}
+
+% ---------- Background ----------
+
+\begin{frame}{Overview}
+  \cardbalance
+  \includegraphics[width=\textwidth,height=48mm,keepaspectratio]{overview_labeled_en.png}
+  \takeawaybalance{A local planner that outputs velocity $(v_x,v_y,\omega)$ handles both safety guarantees and preference selection.}
+\end{frame}
+
+\begin{frame}{Background}
+  \source{\cit{1} IFR, 2025\enspace\cit{2} Frey et al., 2026\enspace\cit{3} Singamaneni et al., 2023\enspace\cit{4} Mavrogiannis et al., 2021}
+  \cardbalance
+  \infocard[green][22mm]{Deploying robots in society}{%
+    \li Deploying robots in society is drawing attention
+    \lii Working in labor-shortage settings\cit{1}
+    \lii Working on rough terrain and at disaster sites\cit{2}}
+  \vspace{0.6em}
+  \infocard[blue][22mm]{Key requirements for social acceptance}{%
+    \li Safety: e.g., do not hit people\cit{3}
+    \li Task performance: e.g., finish tasks without getting stuck\cit{4}}
+  \takeawaybalance{However, obstacles are complex, so detailed plans must be revised many times.}
+\end{frame}
+
+\begin{frame}{Technical background}
+  \source{\cit{5} CLIPSeg: Lüddecke and Ecker, CVPR, 2022}
+  \cardbalance
+  \infocard[blue][22mm]{Local planning}{%
+    \li Perceive the surroundings in real time
+    \li Generate actions that avoid obstacles}
+  \vspace{0.6em}
+  \infocard[green][22mm]{Semantic understanding of the environment by AI}{%
+    \li Segmentation\cit{5}, VLM
+    \li Identify meaning such as “people” and “grass,” not just shape}
+  \takeawaybalance{By linking semantic understanding (cost) to proper control (planning), we aim for complex avoidance.}
+\end{frame}
+
+\begin{frame}{Conventional local planning}
+  \source{\cit{6} VERN: Sathyamoorthy et al., 2023\enspace\cit{7} Trav-Aware: Zhang et al., 2024}
+  \cardbalance
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \infocard[red][19mm]{Absolute prohibition (norm)}{%
+        \li People, walls, cliffs, etc.: never enter
+        \li Instruction of prohibited actions}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \infocard[green][19mm]{Relative preference (efficiency)}{%
+        \li Grass, mud, ice, etc.
+        \li Better avoided, but we must cross if there is no other way}
+    \end{column}
+  \end{columns}
+  \vspace{0.35em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \centering{\scriptsize\color{muted}↓ Conventional representation\par}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \centering{\scriptsize\color{muted}↓ Conventional representation\par}
+    \end{column}
+  \end{columns}
+  \vspace{0.1em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \infocard[red][23mm]{Occupancy-based | VERN\cit{6}}{%
+        \li Binary representation
+        \li Strictly respects no-entry rules
+        \li Hard to reflect surface-condition preferences}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \infocard[green][23mm]{Linear-sum type | Trav-Aware\cit{7}}{%
+        \li Weighted cost
+        \li Expresses fine surface costs, but costs accumulate
+        \li Depending on weight tuning, risk of entering prohibited areas}
+    \end{column}
+  \end{columns}
+  \takeawaybalance{Aiming for complex avoidance by linking "understanding of meaning" to "planning."}
+\end{frame}
+
+% ---------- Proposal ----------
+
+\begin{frame}{Proposal | Architecture}
+  \source{\cit{8} Unitree RL Lab: Unitree Robotics, GitHub, 2025\enspace\cit{9} Isaac Lab: Mittal et al., 2025\enspace\cit{10} SEA-Nav: Chen et al., 2026}
+  \cardbalance
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \infocard[blue]{Upper layer}{%
+        \li VLM-based terrain scoring
+        \li Distinguishing prohibited areas}
+    \end{column}
+    \hfill
+    \begin{column}{0.32\textwidth}
+      \infocard[orange]{Middle layer\cit{10}}{%
+        \li Local planner
+        \li Safety guarantee}
+    \end{column}
+    \hfill
+    \begin{column}{0.32\textwidth}
+      \infocard[green]{Lower layer\cit{8}\cit{9}}{%
+        \li Quadruped controller
+        \li Trained in the official Unitree environment}
+    \end{column}
+  \end{columns}
+  \vspace{0.5em}
+  \archdiagram[full]
+  \takeawaybalance{Three layers handle prohibition and preference.}
+\end{frame}
+
+\begin{frame}{Middle layer | Local planner}
+  \cardbalance
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.56\textwidth}
+      \infocard[green]{Input: two types of 60 rays over 360°}{%
+        \li Prohibit ray: minimum distance to the prohibited area
+        \li Preference ray: mean terrain score over 0--1 m, 1--2 m, and 2--3 m}
+    \end{column}
+    \hfill
+    \begin{column}{0.42\textwidth}
+      \infocard[blue]{Output: velocity vector after CBF}{%
+        \li $(v_x,v_y,\omega)$
+        \li Apply CBF with the prohibit ray}
+    \end{column}
+  \end{columns}
+  \vspace{0.1em}
+  \archdiagram[mid]
+  \takeawaybalance{Choose terrain with the preference ray, and apply CBF with the prohibit ray.}
+\end{frame}
+
+% ---------- Experiments ----------
+
+\begin{frame}{Two types of rays}
+  \source{\cit{10} SEA-Nav: Chen et al., 2026}
+  \cardbalance
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \infocard[red][17mm]{Prohibit: people, walls, trees\cit{10}}{%
+        \li Project onto the prohibit ray
+        \li No score is assigned}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \infocard[green][17mm]{Preference: pavement, grass, sand, tall grass}{%
+        \li Score from pavement 1 to tall grass 0
+        \li Mean score over 0--1 m, 1--2 m, and 2--3 m}
+    \end{column}
+  \end{columns}
+  \vspace{0.5em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[height=30mm]{env_prohibit_en.png}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[height=30mm]{env_pref_en.png}
+    \end{column}
+  \end{columns}
+  \takeawaybalance{Prohibit rays carry no score; preference rays carry the mean of the 0--1 scores.}
+\end{frame}
+
+\begin{frame}{Experiments with a point-mass model}
+  \cardbalance
+  \infocard[green]{Simplified modeling}{%
+    \li RealSense: object semantics (43° left and right of front); LiDAR: object occupancy
+    \li Walking the robot is computationally heavy, so we experiment with a point mass}
+  \vspace{0.6em plus 50fill}
+  % env_view_right_en.png stacks two views (side / top) vertically, so crop each half and place them side by side.
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \adjustbox{trim=0 {.5\height} 0 0,clip,width=0.8\linewidth}{\includegraphics{env_view_right_en.png}}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \centering
+      \adjustbox{trim=0 0 0 {.5\height},clip,width=0.8\linewidth}{\includegraphics{env_view_right_en.png}}
+    \end{column}
+  \end{columns}
+  \takeawaybalance{We experiment with RealSense for semantics and LiDAR for occupancy.}
+\end{frame}
+
+
+
+\begin{frame}{Reward design}
+  \centering
+  {\footnotesize $R = R_{\mathrm{reach}} + R_{\mathrm{velo}} + R_{\mathrm{stuck}} + R_{\mathrm{term}}$\par}
+  \vspace{0.3em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \infocard[blue][46mm]{Heading reward}{%
+        \eqrow{$R_{\mathrm{velo}} = \Delta t\,\bigl(4v_xu_x\,g_{\mathrm{walk}} - |v_y|\bigr)$}%
+          {More reward for moving forward fast; penalty for lateral drift}
+        \eqrow{$g_{\mathrm{walk}} = (1-w)\,g_{\mathrm{here}} + w\,(4g_{\mathrm{dir}} - 3g_{\max})$}%
+          {More reward for easier-to-walk terrain}
+        \eqrow{$w=\mathrm{clip}\!\left(\dfrac{d-0.5}{1},\,0,\,1\right)$}%
+          {The closer to the goal (distance $d$), the more weight on the terrain underfoot}}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \infocard[orange][46mm]{Event rewards}{%
+        %\eqnote{$\Delta t=0.1$, $d$: distance to the goal, $u_x$: cosine between heading and goal}
+        \eqrow{$R_{\mathrm{reach}} = 5$}{Reward on reaching the goal}
+        \eqrow{$R_{\mathrm{stuck}} = -\Delta t$}{Penalty grows as time passes}
+        \eqrow{$R_{\mathrm{term}} = -10$}{When over 2 s have passed and the movement in the last 2 s is under 0.1 m}}
+    \end{column}
+  \end{columns}
+  \takeaway{The reward is the sum of four terms: reach, heading, stuck, and termination.}
+\end{frame}
+
+% ---------- Results ----------
+
+\begin{frame}{Results | Walking paths}
+  \cardbalance
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \chip[blue]{Grid map}\par\vspace{0.4em}
+      \includegraphics[width=0.485\linewidth]{grid_17_en.png}\hfill
+      \includegraphics[width=0.485\linewidth]{grid_18_en.png}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \centering
+      \chip[green]{Random map}\par\vspace{0.4em}
+      \includegraphics[width=0.485\linewidth]{grid_16_en.png}\hfill
+      \includegraphics[width=0.485\linewidth]{grid_19_en.png}
+    \end{column}
+  \end{columns}
+  \takeawaybalance{When low-cost terrain is nearby, the robot walks over it.}
+\end{frame}
+
+\begin{frame}{Results | Terrain selection}
+  \cardbalance
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \parbox[t][5mm][c]{\linewidth}{\centering\chip[blue]{Grid map}}\par\vspace{0.3em}
+      \resizebox{\linewidth}{!}{\scriptsize
+      \setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.3}
+      \begin{tabular}{lccc>{\columncolor{corange}}c>{\columncolor{corange}}c}
+        \toprule
+        Class & Area ratio & Time ratio & Dist. ratio & Time/Area & Dist./Area \\
+        \midrule
+        Pavement & 70.0\% & 81.8\% & 82.8\% & 1.17 & 1.18 \\
+        Short grass & 12.7\% & 10.8\% & 9.7\% & 0.85 & 0.76 \\
+        Sand & 8.0\% & 4.0\% & 4.0\% & 0.50 & 0.50 \\
+        Tall grass & 9.4\% & 3.5\% & 3.5\% & 0.37 & 0.37 \\
+        \bottomrule
+      \end{tabular}}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \centering
+      \parbox[t][5mm][c]{\linewidth}{\centering\chip[green]{Random map}}\par\vspace{0.3em}
+      \resizebox{\linewidth}{!}{\scriptsize
+      \setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.3}
+      \begin{tabular}{lccc>{\columncolor{corange}}c>{\columncolor{corange}}c}
+        \toprule
+        Class & Area ratio & Time ratio & Dist. ratio & Time/Area & Dist./Area \\
+        \midrule
+        Pavement & 70.1\% & 69.4\% & 70.0\% & 0.99 & 1.00 \\
+        Short grass & 11.9\% & 17.0\% & 16.9\% & 1.42 & 1.41 \\
+        Sand & 9.3\% & 8.2\% & 8.0\% & 0.89 & 0.86 \\
+        Tall grass & 8.7\% & 5.4\% & 5.1\% & 0.62 & 0.59 \\
+        \bottomrule
+      \end{tabular}}
+    \end{column}
+  \end{columns}
+  \vspace{0.5em}
+  \infocard[orange]{Discussion}{%
+    \li Grid map: pavement is next to almost every terrain, so pavement is chosen overall
+    \li Random map: terrains are placed randomly, so both relatively low-cost pavement and short grass are chosen}
+  \takeawaybalance{The share of lower-cost terrain is larger than its actual area share.}
+\end{frame}
+
+\begin{frame}{Results | Obstacles}
+  \cardbalance
+  \centering
+  {\scriptsize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lcccc}
+    \toprule
+    & \multicolumn{2}{c}{Grid map} & \multicolumn{2}{c}{Random map} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+    Gap to obstacle & Intervention rate & Mean correction & Intervention rate & Mean correction \\
+    \midrule
+    0.40--0.50 m & 98\% & 0.61 m/s, 47° & 95\% & 0.46 m/s, 32° \\
+    0.50--0.55 m & 80\% & 0.46 m/s, 32° & 71\% & 0.41 m/s, 26° \\
+    0.55--0.60 m & 57\% & 0.32 m/s, 26° & 48\% & 0.31 m/s, 16° \\
+    0.60--0.65 m & 21\% & 0.22 m/s, 12° & 11\% & 0.12 m/s, 6° \\
+    0.65 m or more & 0\% & none & 0\% & none \\
+    \bottomrule
+  \end{tabular}}
+  \vspace{0.5em}
+  \par\raggedright
+  \infocard[orange]{Discussion}{%
+    \li The closer to obstacles, the more interventions
+    \li However, the NN itself is not avoiding obstacles
+    \li Adding a reward term that keeps some distance might help}
+  \takeaway{CBF intervenes more near obstacles, but the NN itself still cannot avoid them.}
+\end{frame}
+
+% ---------- Summary and next steps ----------
+
+\begin{frame}{Current conclusions}
+  \cardbalance
+  \infocard[green][24mm]{What we found}{%
+    \li Using the preference ray, the robot picks easy-to-walk terrain
+    \li Using the prohibit ray, CBF intervenes near obstacles}
+  \vspace{0.6em}
+  \infocard[orange][25mm]{Not yet confirmed}{%
+    \li Without the preference ray, the robot would not pick easy-to-walk terrain
+    \li Without the prohibit ray, the robot would hit obstacles more
+    \li Difference from feeding everything in a single map}
+  \takeawaybalance{We will verify the effect of each ray with ablation-style comparisons.}
+\end{frame}
+
+\begin{frame}{Next steps | Ablation-style comparison}
+  \source{\cit{6} VERN: Sathyamoorthy et al., 2023\enspace\cit{7} Trav-Aware: Zhang et al., 2024\enspace\cit{10} SEA-Nav: Chen et al., 2026}
+  \cardbalance
+  \centering
+  {\footnotesize
+  \setlength{\tabcolsep}{2pt}
+  \renewcommand{\arraystretch}{1.6}
+  \newcommand{\cc}[1]{\multicolumn{1}{>{\centering\arraybackslash}p{24mm}}{#1}}
+  \begin{tabular}{l*{3}{>{\centering\arraybackslash}p{24mm}}}
+    \toprule
+    & \cc{Preference ray} & \cc{Both} & \cc{Occupancy ray} \\
+    \midrule
+    With CBF & & \cellcolor{cgreen}\textbf{\textcolor{cgreentt}{Proposed}} & \parbox{24mm}{\centering Prior work\\(SEA-Nav)\cit{10}} \\
+    Without CBF & \parbox{24mm}{\centering Prior work\\(Trav-Aware)\cit{7}} & & \parbox{24mm}{\centering Prior work\\(VERN)\cit{6}} \\
+    \bottomrule
+  \end{tabular}}
+  \par\vspace{0.2em}
+  {\scriptsize\color{muted}Note: “Prior work” means existing work with a similar architecture\par}
+  \vspace{0.5em}
+  \par\raggedright
+  \infocard[blue]{Evaluation}{%
+    \li Success rate
+    \li Prohibit: contact damage (impact and number of collisions), CBF intervention rate
+    \li Preference: cost of the route traced by the robot’s center of mass, terrain area ratio and walking-time ratio}
+  \takeaway{Compare the proposed method with configurations that change the ray inputs and whether CBF is used.}
+\end{frame}
+
+\begin{frame}{Next steps | Overall plan}
+  \cardbalance
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \infocard[orange][14mm]{1}{Ablation-style comparison of local planners}
+    \end{column}
+    \hfill
+    \begin{column}{0.32\textwidth}
+      \infocard[blue][14mm]{2}{Terrain scoring and prohibited-area labeling with a VLM (tentative)}
+    \end{column}
+    \hfill
+    \begin{column}{0.32\textwidth}
+      \infocard[green][14mm]{3}{Deployment on the real robot}
+    \end{column}
+  \end{columns}
+  \vspace{0.5em}
+  \archdiagram[todo]
+  \takeawaybalance{We proceed with three tasks: planner comparison, VLM scoring, and real-robot deployment.}
+\end{frame}
+
+% ---------- References ----------
+
+\begin{frame}{References}
+  \cardbalance
+  {\scriptsize
+  \noindent\hangindent=5mm\hangafter=1 \cit{1}\hspace{0.6em}International Federation of Robotics (IFR). World Robotics 2025 press conference presentation. 2025.09.25. \texttt{https://ifr.org/downloads/press\_docs/PressConference2025\_presentation.pdf}\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{2}\hspace{0.6em}Frey, J., et al. Advances, challenges, and opportunities for legged robots. Science Robotics, 2026. arXiv:2607.28952.\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{3}\hspace{0.6em}Singamaneni, P. T., et al. A Survey on Socially Aware Robot Navigation: Taxonomy and Future Challenges. arXiv:2311.06922, 2023.\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{4}\hspace{0.6em}Mavrogiannis, C., et al. Core Challenges of Social Robot Navigation: A Survey. arXiv:2103.05668, 2021.\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{5}\hspace{0.6em}Lüddecke, T., Ecker, A. Image Segmentation Using Text and Image Prompts. CVPR, 2022. arXiv:2112.10003.\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{6}\hspace{0.6em}Sathyamoorthy, A. J., et al. VERN: Vegetation-aware Robot Navigation in Dense Unstructured Outdoor Environments. arXiv:2303.14502, 2023.\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{7}\hspace{0.6em}Zhang, H., et al. Traversability-Aware Legged Navigation by Learning from Real-World Visual Data. arXiv:2410.10621, 2024.\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{8}\hspace{0.6em}Unitree Robotics. unitree\_rl\_lab. GitHub, 2025. \texttt{https://github.com/unitreerobotics/unitree\_rl\_lab}\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{9}\hspace{0.6em}Mittal, M., et al. (NVIDIA). Isaac Lab: A GPU-Accelerated Simulation Framework for Multi-Modal Robot Learning. arXiv:2511.04831, 2025.\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{10}\hspace{0.6em}Chen, S., et al. SEA-Nav: Efficient Policy Learning for Safe and Agile Quadruped Navigation in Cluttered Environments. arXiv:2603.09460, 2026.\par\vspace{0.12em}
+  }
+  \takeawaybalance{Note: some references were only looked up by AI and still need verification.}
+\end{frame}
+
+\end{document}

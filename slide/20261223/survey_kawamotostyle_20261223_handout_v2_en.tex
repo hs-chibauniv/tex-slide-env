@@ -1,0 +1,899 @@
+% Compile from slide/20261223/ (PDF: slide/out/20261223/ , other files: build/):
+%   ../lualatex-dated.sh -synctex=1 -interaction=nonstopmode -file-line-error -output-directory=out survey_kawamotostyle_20261223_handout_v2_en.tex
+\documentclass[aspectratio=169,10pt,t,handout]{beamer}
+\usepackage[en]{labslide}
+\usepackage{multirow,array,colortbl,booktabs}
+% Raise every requested font size by 1pt, as in the Japanese handout.
+\makeatletter
+\newdimen\labvtwo@size
+\newskip\labvtwo@skip
+\let\labvtwo@set@fontsize\set@fontsize
+\def\set@fontsize#1#2#3{%
+  \@defaultunits\labvtwo@size#2pt\relax\@nnil
+  \advance\labvtwo@size by 1pt\relax
+  \@defaultunits\labvtwo@skip#3pt\relax\@nnil
+  \advance\labvtwo@skip by 1pt\relax
+  \begingroup
+    \edef\x{\endgroup
+      \noexpand\labvtwo@set@fontsize{\unexpanded{#1}}{\strip@pt\labvtwo@size}{\the\labvtwo@skip}%
+    }\x
+}
+\makeatother
+\usetikzlibrary{fit,backgrounds,calc,positioning}
+
+\makeatletter
+\setlength{\beamer@frametopskip}{0mm}
+\makeatother
+\setbeamertemplate{frametitle}{%
+  \vspace{4.2mm}%
+  {\usebeamerfont{frametitle}\color{ink}\insertframetitle\par}%
+  \vspace{0.4mm}%
+  {\color{ruleblue}\rule{\textwidth}{0.7pt}\par}%
+  \vspace{1.1mm}%
+  \ifx\insertframesubtitle\@empty\else
+    {\footnotesize\color{muted}\insertframesubtitle\par}%
+    \vspace{1.2mm}%
+  \fi
+}
+
+\definecolor{cviolet}{HTML}{F3E8F6}
+\definecolor{cviolettt}{HTML}{7A458E}
+\definecolor{cred}{HTML}{F8E6E6}
+\definecolor{credtt}{HTML}{C44545}
+\definecolor{tabhead}{HTML}{22324A}
+\definecolor{tabrow}{HTML}{F3F4F6}
+\renewcommand{\usecardcolor}[1]{%
+  \def\cardfill{cgreen}%
+  \def\cardtitlec{cgreentt}%
+  \ifstrequal{#1}{red}{%
+    \def\cardfill{cred}%
+    \def\cardtitlec{credtt}%
+  }{}%
+  \ifstrequal{#1}{orange}{%
+    \def\cardfill{corange}%
+    \def\cardtitlec{corangett}%
+  }{}%
+  \ifstrequal{#1}{blue}{%
+    \def\cardfill{cblue}%
+    \def\cardtitlec{cbluett}%
+  }{}%
+  \ifstrequal{#1}{green}{%
+    \def\cardfill{cgreen}%
+    \def\cardtitlec{cgreentt}%
+  }{}%
+  \ifstrequal{#1}{violet}{%
+    \def\cardfill{cviolet}%
+    \def\cardtitlec{cviolettt}%
+  }{}%
+  \ifstrequal{#1}{plain}{%
+    \def\cardfill{cplain}%
+    \def\cardtitlec{cplaintt}%
+  }{}%
+  \ifstrequal{#1}{gray}{%
+    \def\cardfill{cplain}%
+    \def\cardtitlec{cplaintt}%
+  }{}%
+}
+
+\graphicspath{{fig/}{../20261007/fig/survey/}}
+
+\kicker{Survey}
+\title{A local planner for both\\safety and preference}
+\subtitle{PACER and SPACER}
+\date{December 2026}
+
+\newcommand{\li}{%
+  \ifvmode\else\par\fi
+  \noindent\hangindent=1.15em\hangafter=1
+  \makebox[1.15em][l]{\textcolor{ruleblue}{\textbullet}}\ignorespaces}
+\newcommand{\lii}{%
+  \ifvmode\else\par\fi
+  \noindent\hspace{1.0em}\hangindent=2.15em\hangafter=1
+  \makebox[1.05em][l]{\textcolor{muted}{\textendash}}\ignorespaces}
+\newcommand{\lieq}[1]{%
+  \par\nobreak
+  \noindent\hangindent=2.3em\hangafter=1
+  \hspace*{2.3em}{\scriptsize #1}\ignorespaces}
+\newcommand{\kv}[2]{%
+  \par\noindent
+  \hangindent=6.6em\hangafter=1
+  \makebox[6.6em][l]{#1:}#2}
+\DeclareRobustCommand{\fittrack}[1]{{\addfontfeatures{LetterSpace=-2}#1}}
+\DeclareRobustCommand{\fitwidth}[1]{\scalebox{0.82}[1]{#1}}
+\newcommand{\marktable}[5]{%
+  \begin{tikzpicture}[baseline=(T.north)]
+    \node[inner sep=0pt, anchor=north west] (T)
+      {\includegraphics[width=\linewidth]{#1}};
+    \path (T.north west) -- (T.north east)
+      coordinate[pos=#2] (xL) coordinate[pos=#4] (xR);
+    \path (T.north west) -- (T.south west)
+      coordinate[pos=#3] (yT) coordinate[pos=#5] (yB);
+    \draw[red, line width=0.9pt] (xL |- yT) rectangle (xR |- yB);
+  \end{tikzpicture}}
+\newcommand{\marktableii}[9]{%
+  \begin{tikzpicture}[baseline=(T.north)]
+    \node[inner sep=0pt, anchor=north west] (T)
+      {\includegraphics[width=\linewidth]{#1}};
+    \path (T.north west) -- (T.north east)
+      coordinate[pos=#2] (xL) coordinate[pos=#4] (xR)
+      coordinate[pos=#6] (xLii) coordinate[pos=#8] (xRii);
+    \path (T.north west) -- (T.south west)
+      coordinate[pos=#3] (yT) coordinate[pos=#5] (yB)
+      coordinate[pos=#7] (yTii) coordinate[pos=#9] (yBii);
+    \draw[red, line width=0.9pt] (xL |- yT) rectangle (xR |- yB);
+    \draw[red, line width=0.9pt] (xLii |- yTii) rectangle (xRii |- yBii);
+  \end{tikzpicture}}
+\newcommand{\marktableiii}[9]{%
+  \begin{tikzpicture}[baseline=(T.north)]
+    \node[inner sep=0pt, anchor=north west] (T)
+      {\includegraphics[width=\textwidth,height=44.8mm,keepaspectratio]{#1}};
+    \path (T.north west) -- (T.north east)
+      coordinate[pos=#2] (xL) coordinate[pos=#4] (xR);
+    \path (T.north west) -- (T.south west)
+      coordinate[pos=#3] (yT) coordinate[pos=#5] (yB)
+      coordinate[pos=#6] (yTii) coordinate[pos=#7] (yBii)
+      coordinate[pos=#8] (yTiii) coordinate[pos=#9] (yBiii);
+    \draw[red, line width=0.9pt] (xL |- yT) rectangle (xR |- yB);
+    \draw[red, line width=0.9pt] (xL |- yTii) rectangle (xR |- yBii);
+    \draw[red, line width=0.9pt] (xL |- yTiii) rectangle (xR |- yBiii);
+  \end{tikzpicture}}
+
+\newcommand{\cardbalance}{\par\vspace*{-\topskip}\vspace{0pt plus 1fill}}
+\newcommand{\takeawaybalance}[1]{%
+  \par\vspace{0.15em plus 1fill}%
+  \begingroup
+  \setlength{\fboxsep}{5pt}%
+  \noindent\colorbox{ink}{%
+    \parbox[c]{\dimexpr\textwidth-10pt\relax}{%
+      \color{white}\footnotesize #1}}%
+  \endgroup
+}
+
+\RenewDocumentCommand{\infocard}{O{green} o m m}{%
+  \usecardcolor{#1}%
+  \IfValueTF{#2}{\def\cardminh{#2}}{\def\cardminh{0pt}}%
+  \begin{tikzpicture}[baseline=(card.north)]
+    \node[
+      anchor=north west,
+      fill=\cardfill,
+      text width=\dimexpr\linewidth-14pt\relax,
+      minimum height=\cardminh,
+      inner xsep=6.5pt,
+      inner ysep=4pt,
+      align=flush left
+    ] (card) {%
+      {\color{\cardtitlec}\bfseries #3}\par\vspace{0.15em}%
+      {\color{body}\footnotesize #4\par}%
+    };
+  \end{tikzpicture}%
+}
+
+\newcommand{\tabhead}[1]{\cellcolor{tabhead}\textcolor{white}{\bfseries #1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{M}[1]{>{\centering\arraybackslash}m{#1}}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \labtitlepage{}
+\end{frame}
+
+% Reuse P2 of English handout v5
+\begin{frame}{Research theme | Robot control}
+  \centering
+  \begin{tikzpicture}[node distance=5.5mm]
+    \node[kworange, text width=28mm, minimum height=8mm] (c) {Controller};
+    \node[kwgreen, text width=28mm, minimum height=8mm, right=of c] (p) {Local planner};
+    \node[kwblue, text width=26mm, minimum height=8mm, right=of p] (g) {Gait model};
+    \node[kwpurple, text width=22mm, minimum height=8mm, right=of g] (m) {Motor};
+    \draw[kwarr] (c) -- (p)
+      node[midway, below=4mm, font=\scriptsize, text=muted] {target pose};
+    \draw[kwarr] (p) -- (g)
+      node[midway, below=4mm, font=\scriptsize, text=muted] {target speed};
+    \draw[kwarr] (g) -- (m)
+      node[midway, below=4mm, font=\scriptsize, text=muted] {torque};
+  \end{tikzpicture}
+
+  \vspace{1.5em}
+  \includegraphics[width=\textwidth,height=35mm,keepaspectratio]{img001.png}
+
+  \takeaway{In general, the input reaches the motors through three transforms.}
+\end{frame}
+
+% Reuse P3 of English handout v5, with English labels on the figure
+\begin{frame}{Research theme | Local planner}
+  \centering
+  \begin{tikzpicture}[node distance=5.5mm]
+    \node[kworange, text width=28mm, minimum height=8mm, opacity=0.2] (c) {Controller};
+    \node[kwgreen, text width=28mm, minimum height=8mm, right=of c] (p) {Local planner};
+    \node[kwblue, text width=26mm, minimum height=8mm, right=of p] (g) {Gait model};
+    \node[kwpurple, text width=22mm, minimum height=8mm, right=of g, opacity=0.2] (m) {Motor};
+    \draw[kwarr] (c) -- (p)
+      node[midway, below=4mm, font=\scriptsize, text=muted] {target pose};
+    \draw[kwarr] (p) -- (g)
+      node[midway, below=4mm, font=\scriptsize, text=muted] {target speed};
+    \draw[kwarr] (g) -- (m)
+      node[midway, below=4mm, font=\scriptsize, text=muted] {torque};
+  \end{tikzpicture}
+
+  \includegraphics[width=\textwidth,height=35mm,keepaspectratio]{img002_en.png}
+
+  \takeaway{Study a local planner that sets the target speed for both safety and preference.}
+\end{frame}
+
+\begin{frame}{Papers on preference evaluation}
+  \infocard[green][24mm]{Paper 1 | PACER}{%
+    \li L. Mao, G. Warnell, P. Stone, and J. Biswas
+    \li ``PACER: Preference-conditioned all-terrain costmap generation,''
+    \li \textit{IEEE Robotics and Automation Letters}, vol.~10, no.~5, pp.~4572--4579, 2025.}
+  \vspace{0.4em}
+  \infocard[blue][24mm]{Paper 2 | SPACER}{%
+    \li L. Mao, G. Warnell, P. Stone, and J. Biswas
+    \li ``Terrain costmap generation via scaled preference conditioning,''
+    \li \textit{arXiv preprint arXiv:2511.11529}, 2025.}
+
+  \takeaway{Paper 1 ranks terrain from preference. Paper 2 adds strength and variable-length context.}
+\end{frame}
+
+% ---------- PACER ----------
+
+\begin{frame}{\fittrack{PACER: Preference-conditioned all-terrain costmap generation}}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \centering
+  \includegraphics[width=\textwidth,height=55mm,keepaspectratio]{pacer_overview.png}
+
+  \takeaway{With three terrain-image context pairs, the model outputs a costmap ranked to match the context.}
+\end{frame}
+
+\begin{frame}{Background}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \infocard[blue][28mm]{Robust walking in uneven environments that match human preference}{%
+    \li Consider terrain preference (pavement $>$ mud)
+    \li Consider social rules (sidewalk $>$ roadway)}
+  \vspace{0.45em}
+  \infocard[orange][18mm]{Cost-based planning}{%
+    \li Assign a cost to each terrain}
+
+  \takeaway{Assign terrain costs that follow preference, then choose a path by cost.}
+\end{frame}
+
+\begin{frame}{Prior work on cost evaluation}
+  \source{Mao et al., IEEE RA-L, 2025}
+  {\normalsize\bfseries Prior work}\par\vspace{0.4em}
+  \centering
+  {\scriptsize
+  \setlength{\tabcolsep}{2.8pt}
+  \renewcommand{\arraystretch}{1.55}
+  \begin{tabular}{L{26mm} L{36mm} L{38mm} L{36mm}}
+    \tabhead{} & \tabhead{Overview} & \tabhead{Out-of-distribution} & \tabhead{Preference change} \\
+    Semantic & Score after classification & $\triangle$: new labels needed & \checkmark: just change scores \\
+    \rowcolor{tabrow}
+    Inverse RL & Recover the costmap & $\triangle$: new demos needed & $\triangle$: retrain with lots of data \\
+    Repr.\ learning & Cluster nearby features & $\circ$: form clusters as needed & $\triangle$: retrain the cost function \\
+  \end{tabular}}
+
+  \vspace{0.75em}
+  \raggedright
+  {\normalsize\bfseries Requirements}\par\vspace{0.28em}
+  {\footnotesize\color{body}
+  \li As a base scorer: represent a prior over terrain preferences
+  \li Out-of-distribution: assign preference-consistent costs to unseen terrain
+  \li Preference change: handle diverse preference contexts}
+
+  \takeaway{Define PACER so that it meets these three conditions.}
+\end{frame}
+
+\begin{frame}{Cost definition}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \centering
+  \[
+    \mathcal{J}(\Gamma)
+    =
+    \mathcal{J}_{\mathrm{geometric}}(\Gamma)
+    +
+    \alpha\,\mathcal{J}_{\mathrm{social}}(\Gamma)
+    +
+    \beta\,\mathcal{J}_{\mathrm{terrain}}(\Gamma)
+  \]
+  {\footnotesize\color{body}
+  Let $\Gamma$ be a path and $\mathcal{J}$ its cost. The cost is defined in three parts.}
+
+  \vspace{0.55em}
+  \raggedright
+  \infocard[blue][22mm]{Cost breakdown}{%
+    \li Geometric cost: unevenness, and similar
+    \li Social cost: manners, and similar
+    \li Terrain cost: foothold stability, friction, and similar}
+
+  \takeaway{Define a cost that considers effects on the robot, nearby people, and others.}
+\end{frame}
+
+\begin{frame}{Cost generation}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \infocard[blue][28mm]{Available items}{%
+    \li $T\in\mathcal{T}$: terrain maps that can be observed
+    \li $I=O(x,T)\in\mathcal{I}$: images that a camera ($O$) can observe
+    \li $H\in\mathcal{H}$: human preference, i.e.\ the context}
+  \vspace{0.4em}
+  \infocard[orange][20mm]{Costmap generator $R$}{%
+    \li $R:\mathcal{I}\times\mathcal{H}\rightarrow\mathcal{C}$: image $I$ and preference $H$ $\rightarrow$ costmap $C$}
+
+  \takeaway{The costmap is determined by the image and the preference (context).}
+\end{frame}
+
+\begin{frame}{Costmap generator $R$}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.42\textwidth}
+      \infocard[blue][28mm]{Input}{%
+        \li Excerpt of human preference $\hat{H}$
+        \lii a pair of two images
+        \lii left: preferred
+        \lii right: not preferred
+        \li Image $I$}
+      \vspace{0.35em}
+      \infocard[green][14mm]{Output}{%
+        \li Costmap $C$ for image $I$}
+    \end{column}
+    \hfill
+    \begin{column}{0.55\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=52mm,keepaspectratio]{pacer_function_r.png}
+    \end{column}
+  \end{columns}
+
+  \takeaway{Changing the context image pairs is expected to change the cost.}
+\end{frame}
+
+\begin{frame}{Training dataset}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \infocard[blue][16mm]{Data}{%
+    \li Input image $I$: 950 real images
+    \li Context images $\hat{H}$: 800 patches for each terrain label}
+  \vspace{0.15em}
+  \infocard[orange][22mm]{Number of context pairs}{%
+    \li In theory, $n=L\log L$ pairs are needed
+    \lii the same as ranking $L$ terrain types
+    \li Experiments use $L=5$
+    \lii concrete $>$ pebble $>$ grass $>$ marble $>$ bush
+    \li When $L=5$, the required number of pairs is
+    \lieq{$L\log_2 L\approx 11.6$}
+    \li Experiments fix the number of pairs at $n=3$}
+
+  \takeaway{Also test whether a small context still reflects the terrain ranking correctly.}
+\end{frame}
+
+\begin{frame}{Training method}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \centering
+  {\footnotesize
+  \setlength{\tabcolsep}{3.5pt}
+  \renewcommand{\arraystretch}{1.42}
+  \begin{tabular}{M{16mm} M{28mm} M{32mm} L{58mm}}
+    \multicolumn{1}{L{16mm}}{\tabhead{}} &
+    \multicolumn{1}{L{28mm}}{\tabhead{Input image $I$}} &
+    \multicolumn{1}{L{32mm}}{\tabhead{Preference context $H$}} &
+    \tabhead{Aim} \\
+    Phase 1 & Real data & Realistic & Reasonable judgment with little context \\
+    \rowcolor{tabrow}
+    Phase 2 & Real data & Realistic $+$ random & Follow the current context if contradictory \\
+    Phase 3 & Real $+$ synthetic & Realistic $+$ random & Handle unseen terrain \\
+  \end{tabular}}
+
+  \vspace{0.40em}
+  \raggedright
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.46\textwidth}
+      \infocard[blue][18mm]{Input images}{%
+        \li Real: concrete, pebble, grass, marble, bush
+        \li Synthetic: replace some real terrain, texture included, with another terrain}
+    \end{column}
+    \hfill
+    \begin{column}{0.52\textwidth}
+      \infocard[orange][18mm]{Context}{%
+        \li Realistic: concrete $>$ pebble $>$ grass $>$\\
+        \hspace*{1.15em}marble $>$ bush
+        \li Random: random scores, unrelated to reality}
+    \end{column}
+  \end{columns}
+
+  \takeaway{Three-stage training learns to score terrain from the context.}
+\end{frame}
+
+\begin{frame}{Experiment}
+  \source{Mao et al., IEEE RA-L, 2025}
+  {\footnotesize\color{body}
+  Test 4 patterns that use known or unknown terrain for both the environment and the context.\\
+  * ``Known terrain'' means terrain used in training.}
+
+  \vspace{0.35em}
+  \centering
+  {\footnotesize
+  \setlength{\tabcolsep}{5pt}
+  \renewcommand{\arraystretch}{1.36}
+  \begin{tabular}{L{38mm} L{42mm} L{42mm}}
+    \tabhead{} & \tabhead{Known environment} & \tabhead{Unknown environment} \\
+    Informative context &
+      Env: known terrain\newline Context: known terrain &
+      Env: unknown terrain\newline Context: unknown terrain \\
+    \rowcolor{tabrow}
+    Uninformative context &
+      Env: known terrain\newline Context: unknown terrain &
+      Env: unknown terrain\newline Context: known terrain \\
+  \end{tabular}}
+
+  \vspace{1.25em}
+  \raggedright
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \infocard[orange][22mm]{Baselines}{%
+        \li STERLING: representation learning
+        \lii needs retraining for unseen costs
+        \li Classifier
+        \lii should fail to recognize unseen terrain}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \infocard[blue][22mm]{Metric}{%
+        \li Fraction of the chosen route that selects High, Middle, or Low terrain cost}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Results}
+  \source{Mao et al., IEEE RA-L, 2025, Tab.~I and Tab.~II}
+  \vspace{2.6mm}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.6\textwidth}
+      \marktable{pacer_tab1_body.png}{0.004}{0.179}{0.996}{0.502}
+    \end{column}
+    \hfill
+    \begin{column}{0.4\textwidth}
+      \infocard[blue][20mm]{Known-terrain cost evaluation}{%
+        \li Best level with a known-terrain context
+        \li At least as good as Classifier with an unknown-terrain context}
+    \end{column}
+  \end{columns}
+  \vspace{1.45em}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.6\textwidth}
+      \marktable{pacer_tab2_body.png}{0.004}{0.207}{0.996}{0.592}
+    \end{column}
+    \hfill
+    \begin{column}{0.40\textwidth}
+      \infocard[orange][18mm]{Unknown-terrain cost evaluation}{%
+        \li High accuracy when the matching terrain context is given}
+    \end{column}
+  \end{columns}
+
+  \takeaway{A context image that matches the environment improves cost evaluation.}
+\end{frame}
+
+\begin{frame}{Ablation: importance of three-stage training}
+  \source{Mao et al., IEEE RA-L, 2025, Tab.~III and Tab.~IV}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.50\textwidth}
+      \marktable{pacer_tab3_body.png}{0.004}{0.655}{0.996}{0.775}
+    \end{column}
+    \hfill
+    \begin{column}{0.48\textwidth}
+      \infocard[orange][22mm]{Phase 2 check}{%
+        \li If the model knows only one preference rule, it cannot follow the context when the rule is reversed}
+    \end{column}
+  \end{columns}
+  \vspace{0.28em}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.50\textwidth}
+      \marktableii{pacer_tab4_body.png}{0.004}{0.230}{0.996}{0.446}{0.004}{0.661}{0.996}{0.877}
+    \end{column}
+    \hfill
+    \begin{column}{0.48\textwidth}
+      \infocard[blue][22mm]{Phase 3 check}{%
+        \li Training only on fixed terrain does not generalize to unseen terrain}
+    \end{column}
+  \end{columns}
+
+  \takeaway{Phase 2 (rule change) and Phase 3 (unseen terrain) are shown to be effective.}
+\end{frame}
+
+\begin{frame}{Real-robot experiment}
+  \source{Mao et al., IEEE RA-L, 2025, Fig.~6 and Tab.~VI}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=22mm,keepaspectratio]{pacer_fig6.png}\\[0.25em]
+      \includegraphics[width=\linewidth,height=24mm,keepaspectratio]{pacer_tab6.png}
+    \end{column}
+    \hfill
+    \begin{column}{0.40\textwidth}
+      \infocard[orange][14mm]{Classifier}{%
+        \li Correct classification was hard under lighting changes}
+      \vspace{0.18em}
+      \infocard[blue][16mm]{STERLING}{%
+        \li Coarse batch representation often failed at boundaries}
+      \vspace{0.18em}
+      \infocard[green][16mm]{PACER}{%
+        \li One inference made a detailed costmap, so success was high}
+    \end{column}
+  \end{columns}
+
+  \takeaway{In the four-path experiments, PACER had the highest success rate.}
+\end{frame}
+
+\begin{frame}{Summary}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \infocard[green][24mm]{Contributions}{%
+    \li Represented a prior over terrain preferences
+    \li Handled diverse preference contexts
+    \li Assigned preference-consistent costs to unseen terrain}
+  \vspace{0.45em}
+  \infocard[orange][20mm]{Limitation}{%
+    \li Campus experiments only
+    \li Assumes flat ground, because of the homography}
+
+  \takeaway{PACER meets the three conditions: preference prior, preference change, and unseen-terrain cost.}
+\end{frame}
+
+\begin{frame}{Papers on preference evaluation}
+  \infocard[green][24mm]{Paper 1 | PACER}{%
+    \li L. Mao, G. Warnell, P. Stone, and J. Biswas
+    \li ``PACER: Preference-conditioned all-terrain costmap generation,''
+    \li \textit{IEEE Robotics and Automation Letters}, vol.~10, no.~5, pp.~4572--4579, 2025.}
+  \vspace{0.4em}
+  \infocard[blue][24mm]{Paper 2 | SPACER}{%
+    \li L. Mao, G. Warnell, P. Stone, and J. Biswas
+    \li ``Terrain costmap generation via scaled preference conditioning,''
+    \li \textit{arXiv preprint arXiv:2511.11529}, 2025.}
+
+  \takeaway{Next, look at SPACER, which handles preference strength and variable-length context.}
+\end{frame}
+
+% ---------- SPACER ----------
+
+\begin{frame}{\fitwidth{SPACER: Terrain costmap generation via scaled preference conditioning}}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \centering
+  \makebox[\textwidth]{\includegraphics[width=1.05\textwidth,height=58mm,keepaspectratio]{spacer_overview.png}}
+
+  \takeaway{Build a costmap from variable-length preference pairs and strength $\alpha$, so the path changes with preference.}
+\end{frame}
+
+\begin{frame}{Background and prior methods}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \infocard[gray][18mm]{Challenges of autonomous navigation in off-road environments}{%
+    \li Generality: recognize unseen or complex terrain
+    \li Adaptability: change travel cost flexibly with the mission goal}
+  \vspace{0.55em}
+  \centering
+  {\scriptsize
+  \setlength{\tabcolsep}{2.6pt}
+  \renewcommand{\arraystretch}{1.55}
+  \begin{tabular}{L{26mm} L{35mm} L{36mm} L{36mm}}
+    \tabhead{} & \tabhead{Overview} & \tabhead{Generality (OOD)} & \tabhead{Adaptability} \\
+    Semantic & Score after classification & $\triangle$: new labels needed & \checkmark: just change scores \\
+    \rowcolor{tabrow}
+    Inverse RL & Recover the costmap & $\triangle$: new demos needed & $\triangle$: retrain with lots of data \\
+    Repr.\ learning & Cluster nearby features & $\circ$: form clusters as needed & $\triangle$: retrain the cost function \\
+  \end{tabular}}
+
+  \takeaway{Want both generality to unseen terrain and cost changes that follow preference.}
+\end{frame}
+
+\begin{frame}{PACER features and the SPACER goal}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \infocard[green][24mm]{PACER}{%
+    \li Learn preference as the \textbf{ranking} of two terrains
+    \li Always use \textbf{three ranking pairs} as the context
+    \li Output terrain costs that follow the context, without retraining}
+  \vspace{0.4em}
+  \infocard[blue][24mm]{SPACER}{%
+    \li Learn the ranking of two terrains together with \textbf{preference strength}
+    \li Use a \textbf{variable number of ranking pairs} as the context, not a fixed length
+    \li Output terrain costs that follow the context, without retraining}
+
+  \takeaway{Aim for more flexible preference by handling preference strength and variable-length context.}
+\end{frame}
+
+\begin{frame}{Preference definition}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \infocard[blue][20mm]{Preference definition}{%
+    \centering
+    $\xi=(\tau^{(1)},\tau^{(2)},\alpha)$\\[0.35em]
+    \raggedright
+    \centering
+    $\tau^{(1)}$: preferred terrain\quad
+    $\tau^{(2)}$: less preferred terrain\quad
+    $\alpha$: how preferred}
+  \vspace{0.4em}
+  \infocard[orange][26mm]{Bradley--Terry model that defines $\alpha$}{%
+    \centering
+    $\displaystyle
+    \frac{\alpha+1}{2}
+    =
+    \frac{\exp\{H(\tau^{(2)})\}}{\exp\{H(\tau^{(1)})\}+\exp\{H(\tau^{(2)})\}}
+    =
+    \sigma\bigl(H(\tau^{(2)})-H(\tau^{(1)})\bigr)$\\[0.4em]
+    \raggedright
+    \centering
+    $H(\,\cdot\,)$: terrain cost from human preference\quad
+    $\sigma(\,\cdot\,)$: sigmoid\\[0.15em]
+    $\tau^{(1)}$: preferred terrain\quad
+    $\tau^{(2)}$: less preferred terrain}
+
+  \takeaway{Embed the terrain-cost difference probabilistically, so preference strength is defined with $0\le\alpha\le 1$.}
+\end{frame}
+
+\begin{frame}{Model architecture}
+  \source{Mao et al., IEEE RA-L, 2025; Mao et al., arXiv:2511.11529, 2025}
+  \centering
+  \vspace{0.4mm}
+  \includegraphics[width=\textwidth,height=53.5mm,keepaspectratio]{arch_survey_plain.png}\\[0.8mm]
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.46\textwidth}
+      \centering{\footnotesize\color{ink} PACER (Paper 1)}
+    \end{column}
+    \hfill
+    \begin{column}{0.52\textwidth}
+      \centering{\footnotesize\color{ink}\bfseries SPACER (Paper 2)}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Model architecture}
+  \source{Mao et al., IEEE RA-L, 2025; Mao et al., arXiv:2511.11529, 2025}
+  \centering
+  \vspace{0.4mm}
+  \includegraphics[width=\textwidth,height=53.5mm,keepaspectratio]{arch_survey_framed_en.png}\\[0.8mm]
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.46\textwidth}
+      \centering{\footnotesize\color{ink} PACER (Paper 1)}
+    \end{column}
+    \hfill
+    \begin{column}{0.52\textwidth}
+      \centering{\footnotesize\color{ink}\bfseries SPACER (Paper 2)}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Context}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \vspace{1.2mm}
+  \centering
+  {\footnotesize
+  $\displaystyle
+    F_{\Xi}(\Xi)
+    =
+    \bigl[
+      F_I(\tau_i^{(1)}),\;
+      F_I(\tau_i^{(2)}),\;
+      \alpha_i v_{\mathrm{strong}}+(1-\alpha_i)v_{\mathrm{weak}}
+    \bigr]_{i=1}^{K}$\par}
+  \vspace{3.4mm}
+  \raggedright
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      {\footnotesize\color{body}
+      {\color{cbluett}\bfseries Input}\par\vspace{0.22em}
+      \li $\tau^{(1)}$: preferred image
+      \li $\tau^{(2)}$: less preferred image
+      \li $\alpha$: preference strength
+      \par\vspace{0.48em}
+      {\color{corangett}\bfseries Learned biases}\par\vspace{0.22em}
+      \li $v_{\mathrm{strong}}$: bias for strong preference
+      \li $v_{\mathrm{weak}}$: bias for weak preference
+      \par\vspace{0.48em}
+      {\color{cgreentt}\bfseries One-pair context}\par\vspace{0.22em}
+      \li Image features: $F_I(\tau_i^{(1)})$, $F_I(\tau_i^{(2)})$
+      \li Strength bias: $\alpha_i v_{\mathrm{strong}}+(1-\alpha_i)v_{\mathrm{weak}}$}
+    \end{column}
+    \hfill
+    \begin{column}{0.46\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=34mm,keepaspectratio]{spacer_pref_encoder_v2.png}
+    \end{column}
+  \end{columns}
+
+  \takeaway{The context is the VAE-encoded images and a weight that follows preference strength.}
+\end{frame}
+
+\begin{frame}{Latent UNet and Cross Attention}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \raggedright
+  {\footnotesize\color{body}
+  {\color{cbluett}\bfseries Input-image flow}\par\vspace{0.18em}
+  \li The VAE encoder encodes the image into features\par\vspace{0.18em}
+  \li Features after Latent UNet are decoded into a costmap by the VAE decoder\par}
+  \vspace{0.45em}
+  \centering
+  \includegraphics[width=0.78\textwidth,height=14.2mm,keepaspectratio]{spacer_unet.png}
+
+  \vspace{0.12em}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      {\footnotesize\color{body}
+      {\color{corangett}\bfseries Cross Attention}\par
+      \li Cross attention decides the terrain score
+      \lii $K$ contexts
+      \lii input-image features}
+    \end{column}
+    \hfill
+    \begin{column}{0.50\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=24.8mm,keepaspectratio]{spacer_crossattn.png}
+    \end{column}
+  \end{columns}
+
+  \takeaway{Repeat cross attention between image features and context features to generate the costmap.}
+\end{frame}
+
+\begin{frame}{Loss function}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \vspace{-1.6mm}
+  {\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{2pt}
+  \[
+    \mathcal{L}=\mathcal{L}_1+\lambda\mathcal{L}_2
+  \]}
+  \vspace{0.55em}
+  {\footnotesize\color{body}
+  $\mathcal{L}_1$: preference reconstruction. Make the mean cost difference of two regions in one image match the specified $\alpha$.}
+  \[
+    \mathcal{L}_1
+    =
+    \sum_{i\le|\Xi|}
+    \mathcal{L}_{\delta}\!\left(
+      \mu_{s_i^{(2)}}(\hat{C})-\mu_{s_i^{(1)}}(\hat{C}),\;
+      \sigma^{-1}\!\left(\frac{\alpha_i+1}{2}\right)
+    \right)
+  \]
+
+  \vspace{0.25em}
+  {\footnotesize\color{body}
+  $\mathcal{L}_2$: pixel-wise reconstruction. Make the predicted cost equal the ground-truth cost at each pixel.}
+  \[
+    \mathcal{L}_2=\mathcal{L}_{\delta}(\hat{C},C_T)
+  \]
+
+  \takeaway{Combine preference reconstruction and pixel-wise reconstruction to learn a costmap that follows preference.}
+\end{frame}
+
+\begin{frame}{Training dataset}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \vspace{-1.2mm}
+  {\centering
+  $\displaystyle
+    \mathcal{D}
+    =
+    \bigl\{(I_i,\Xi_i,S_i,C_{T_i})\bigr\}_{i=1}^{n}$\par}
+  \vspace{0.22em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.4\textwidth}
+      {\footnotesize\color{body}
+      \li $I$: image
+      \li $\Xi_i$: preference context}
+    \end{column}
+    \hfill
+    \begin{column}{0.6\textwidth}
+      {\footnotesize\color{body}
+      \li $S$: ground class and segmentation mask (training only)
+      \li $C_T$: ground-truth costmap (training only)}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.18em}
+  \centering
+  \includegraphics[width=\textwidth,height=31.2mm,keepaspectratio]{spacer_training.png}
+
+  \raggedright
+  {\footnotesize\color{body}
+  Fill each region of the segmentation image with a random ground class and terrain set to prepare $I$ and $C_T$.}
+
+  \takeaway{Synthetic training images let the model train from real images that contain only terrain types.}
+\end{frame}
+
+\begin{frame}{Experiment 1: costmap accuracy}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  {\bfseries Baselines}\par\vspace{0.45em}
+  \centering
+  {\footnotesize
+  \setlength{\tabcolsep}{3.2pt}
+  \renewcommand{\arraystretch}{1.45}
+  \begin{tabular}{L{32mm} L{28mm} L{36mm} L{40mm}}
+    \tabhead{} & \tabhead{Training images} & \tabhead{Context} & \tabhead{Deployment images} \\
+    Segmentation GT & Real-world & None & Many, at training \\
+    \rowcolor{tabrow}
+    SPACER & Synthetic & Real-world (unseen) & Context only \\
+    PACER & Real-world & Real-world (unseen) & Context only \\
+    \rowcolor{tabrow}
+    Segmentation & Synthetic & None & None \\
+  \end{tabular}}
+
+  \takeaway{Compare methods that work with few deployment images, by training-image and context conditions.}
+\end{frame}
+
+\begin{frame}{Experiment 1: costmap accuracy}
+  \source{Mao et al., arXiv:2511.11529, 2025, Table~I}
+  {\bfseries Results}\par\vspace{0.35em}
+  \centering
+  \marktableiii{spacer_tab1.png}{0.014}{0.284}{0.985}{0.337}{0.520}{0.572}{0.757}{0.809}
+
+  \takeaway{Among models that work with few deployment images (context), SPACER is the most accurate.}
+\end{frame}
+
+\begin{frame}{Experiment 2: path-planning accuracy}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \infocard[blue][20mm]{Setup}{%
+    \li $A^{*}$ planning in 7 environments
+    \lii E1--E3: typical terrain
+    \lii E4--E7: atypical, OOD terrain}
+  \vspace{0.4em}
+  \infocard[orange][28mm]{Metrics}{%
+    \li Hausdorff distance: gap between the optimal path $\bar{\Gamma}$ and the predicted path $\Gamma$
+    \li Regret on the ground-truth map $\bar{C}$
+    \lieq{$\rho^{*}=\bar{C}(\Gamma)-\bar{C}(\bar{\Gamma})$}
+    \li Regret on the predicted map $C$
+    \lieq{$\hat{\rho}=C(\bar{\Gamma})-C(\Gamma)$}}
+
+  \takeaway{Measure planning accuracy by path gap and regret on the ground-truth and predicted maps.}
+\end{frame}
+
+\begin{frame}{Experiment 2: path-planning accuracy}
+  \source{Mao et al., arXiv:2511.11529, 2025, Table~II, III, and IV}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.6\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=16.8mm,keepaspectratio]{spacer_tab2.png}
+    \end{column}
+    \hfill
+    \begin{column}{0.40\textwidth}
+      {\footnotesize\color{body}
+      \textbf{Hausdorff distance}\par
+      \li SPACER is among the top on most metrics}
+    \end{column}
+  \end{columns}
+  \vspace{0.22em}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.6\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=16.8mm,keepaspectratio]{spacer_tab3.png}
+    \end{column}
+    \hfill
+    \begin{column}{0.40\textwidth}
+      {\footnotesize\color{body}
+      \textbf{Regret on ground-truth map $\bar{C}$}\par
+      \li SPACER is smallest in many environments}
+    \end{column}
+  \end{columns}
+  \vspace{0.22em}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.6\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=16.8mm,keepaspectratio]{spacer_tab4.png}
+    \end{column}
+    \hfill
+    \begin{column}{0.40\textwidth}
+      {\footnotesize\color{body}
+      \textbf{Regret on predicted map $C$}\par
+      \li CLIPSeg is smallest in many environments
+      \li CLIPSeg diverges in unseen environments}
+    \end{column}
+  \end{columns}
+
+  \takeaway{Regret on the ground-truth map is especially small, so the planner acts well on the true map.}
+\end{frame}
+
+\begin{frame}{Summary}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \infocard[green][20mm]{Conclusion}{%
+    \li Fine zero-shot control of terrain cost, even in OOD environments
+    \li Flexible preference expression, without fixed semantic-class constraints}
+  \vspace{0.45em}
+  \infocard[orange][26mm]{Limitations and open issues}{%
+    \li Depends on mask accuracy, missed detections, and ambiguous segmentation regions
+    \li Not applied to a real robot in closed loop
+    \li Costmap generation with multimodal inputs such as depth remains to be studied}
+
+  \takeaway{SPACER flexibly controls terrain cost with preference strength and variable-length context.}
+\end{frame}
+
+\end{document}

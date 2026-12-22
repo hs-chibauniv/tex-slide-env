@@ -1,0 +1,609 @@
+% コンパイル（slide/20261123/ で実行。PDFは out/ 、他は build/）:
+%   ../lualatex-dated.sh -synctex=1 -interaction=nonstopmode -file-line-error -output-directory=out progress_kawamotostyle_20261123_v2.tex
+\documentclass[aspectratio=169,10pt,t,handout]{beamer}
+\usepackage[ja]{labslide}
+\usepackage{multirow}
+\usepackage{adjustbox}
+% 本文・見出し・脚注など、指定されている文字サイズを一律に 1pt 大きくする．
+\makeatletter
+\newdimen\labvtwo@size
+\newskip\labvtwo@skip
+\let\labvtwo@set@fontsize\set@fontsize
+\def\set@fontsize#1#2#3{%
+  \@defaultunits\labvtwo@size#2pt\relax\@nnil
+  \advance\labvtwo@size by 1pt\relax
+  \@defaultunits\labvtwo@skip#3pt\relax\@nnil
+  \advance\labvtwo@skip by 1pt\relax
+  \begingroup
+    \edef\x{\endgroup
+      \noexpand\labvtwo@set@fontsize{\unexpanded{#1}}{\strip@pt\labvtwo@size}{\the\labvtwo@skip}%
+    }\x
+}
+\makeatother
+\usetikzlibrary{fit,backgrounds,calc,positioning}
+
+\makeatletter
+\setlength{\beamer@frametopskip}{0mm}
+\makeatother
+\setbeamertemplate{frametitle}{%
+  \vspace{4.2mm}%
+  {\usebeamerfont{frametitle}\color{ink}\insertframetitle\par}%
+  \vspace{0.4mm}%
+  {\color{ruleblue}\rule{\textwidth}{0.7pt}\par}%
+  \vspace{1.1mm}%
+  \ifx\insertframesubtitle\@empty\else
+    {\footnotesize\color{muted}\insertframesubtitle\par}%
+    \vspace{1.2mm}%
+  \fi
+}
+
+\definecolor{cviolet}{HTML}{F3E8F6}
+\definecolor{cviolettt}{HTML}{7A458E}
+\definecolor{cred}{HTML}{F8E6E6}
+\definecolor{credtt}{HTML}{C44545}
+\renewcommand{\usecardcolor}[1]{%
+  \def\cardfill{cgreen}%
+  \def\cardtitlec{cgreentt}%
+  \ifstrequal{#1}{red}{%
+    \def\cardfill{cred}%
+    \def\cardtitlec{credtt}%
+  }{}%
+  \ifstrequal{#1}{orange}{%
+    \def\cardfill{corange}%
+    \def\cardtitlec{corangett}%
+  }{}%
+  \ifstrequal{#1}{blue}{%
+    \def\cardfill{cblue}%
+    \def\cardtitlec{cbluett}%
+  }{}%
+  \ifstrequal{#1}{green}{%
+    \def\cardfill{cgreen}%
+    \def\cardtitlec{cgreentt}%
+  }{}%
+  \ifstrequal{#1}{violet}{%
+    \def\cardfill{cviolet}%
+    \def\cardtitlec{cviolettt}%
+  }{}%
+  \ifstrequal{#1}{plain}{%
+    \def\cardfill{cplain}%
+    \def\cardtitlec{cplaintt}%
+  }{}%
+  \ifstrequal{#1}{gray}{%
+    \def\cardfill{cplain}%
+    \def\cardtitlec{cplaintt}%
+  }{}%
+}
+
+\graphicspath{{fig/}}
+
+\kicker{進捗報告}
+\title{安全保障と好み選択を\\両立する局所プランナ}
+\subtitle{禁止レイ・嗜好レイ・CBF}
+\date{2026年11月23日}
+
+\newcommand{\li}{%
+  \ifvmode\else\par\fi
+  \noindent\hangindent=1.15em\hangafter=1
+  \makebox[1.15em][l]{\textcolor{ruleblue}{\textbullet}}\ignorespaces}
+\newcommand{\lii}{%
+  \ifvmode\else\par\fi
+  \noindent\hspace{1.0em}\hangindent=2.15em\hangafter=1
+  \makebox[1.05em][l]{\textcolor{muted}{\textendash}}\ignorespaces}
+% 箇条書きの直下に、箇条書きではない数式を一段下げる。
+\newcommand{\lieq}[1]{%
+  \par\nobreak\vspace{0.2em}%
+  \noindent\hangindent=2.3em\hangafter=1
+  \hspace*{2.3em}{\footnotesize #1}\par\vspace{0.1em}\ignorespaces}
+
+\newcommand{\cardbalance}{\par\vspace*{-\topskip}\vspace{0pt plus 50fill}}
+\newcommand{\takeawaybalance}[1]{%
+  \par\vspace{0.15em plus 50fill}%
+  \begingroup
+  \setlength{\fboxsep}{5pt}%
+  \noindent\colorbox{ink}{%
+    \parbox[c]{\dimexpr\textwidth-10pt\relax}{%
+      \color{white}\footnotesize #1}}%
+  \endgroup
+}
+
+\RenewDocumentCommand{\infocard}{O{green} o m m}{%
+  \usecardcolor{#1}%
+  \IfValueTF{#2}{\def\cardminh{#2}}{\def\cardminh{0pt}}%
+  \begin{tikzpicture}[baseline=(card.north)]
+    \node[
+      anchor=north west,
+      fill=\cardfill,
+      text width=\dimexpr\linewidth-14pt\relax,
+      minimum height=\cardminh,
+      inner xsep=6.5pt,
+      inner ysep=4pt,
+      align=flush left
+    ] (card) {%
+      {\color{\cardtitlec}\bfseries #3}\par\vspace{0.15em}%
+      {\color{body}\footnotesize #4\par}%
+    };
+  \end{tikzpicture}%
+}
+
+\usepackage{colortbl}
+
+% ---------- アーキテクチャ図 ----------
+% #1 = full（全体） / mid（中位レイヤ以外を薄く） / todo（番号つき）
+\newcommand{\archdiagram}[1][full]{%
+  \def\fadeA{fadeoff}%
+  \ifstrequal{#1}{mid}{\def\fadeA{fadeon}}{}%
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[x=1mm, y=1mm,
+      an/.style={rounded corners=1.4pt, line width=0.5pt, align=center,
+        font=\fontsize{5.6}{7}\selectfont, text=ink, minimum height=6mm, inner sep=1.2pt},
+      inp/.style={an, draw=muted, fill=white},
+      nn/.style={an, draw=cbluett, fill=cblue},
+      mp/.style={an, draw=cgreentt, fill=cgreen},
+      tr/.style={an, draw=cviolettt, fill=cviolet},
+      fadeoff/.style={}, fadeon/.style={opacity=0.28},
+      panel/.style={fill=cplain, rounded corners=1.8pt},
+      ar/.style={kwarr, line width=0.45pt},
+      ln/.style={draw=ink, line width=0.45pt},
+      ptitle/.style={font=\fontsize{6}{7}\selectfont\bfseries, align=center},
+      badge/.style={circle, fill=ink, text=white, font=\fontsize{5.5}{6}\selectfont\bfseries, inner sep=1.3pt}
+    ]
+    % パネル（認識＝上位，計画＝中位，行動＝下位）
+    \fill[panel] (0,0) rectangle (49.2,-30.5);
+    \fill[panel] (51.2,0) rectangle (137.6,-30.5);
+    \fill[panel] (139.6,0) rectangle (158.3,-30.5);
+    \node[ptitle, text=cbluett, \fadeA] at (24.6,-3.2) {認識（上位）};
+    \node[ptitle, text=corangett] at (94.4,-3.2) {計画（中位）};
+    \node[ptitle, text=cgreentt, \fadeA] at (148.95,-3.2) {行動（下位）};
+    % 認識
+    \node[inp, text width=18mm, \fadeA] (rgb) at (11.7,-9.5) {RGB};
+    \node[nn, text width=18mm, \fadeA] (vlm) at (11.7,-21.25) {VLM / CNN};
+    \node[mp, text width=21mm] (pmap) at (36,-17.5) {Preference Map};
+    \node[mp, text width=21mm] (hmap) at (36,-25) {Prohibit Map};
+    % 計画
+    \node[inp, text width=18mm] (depth) at (62.9,-9.5) {Depth};
+    \node[tr, text width=12mm] (d1) at (62.9,-17.5) {3D→2D};
+    \node[tr, text width=12mm] (d2) at (62.9,-25) {3D→2D};
+    \node[mp, text width=19mm] (pray) at (82.4,-17.5) {Preference Ray};
+    \node[mp, text width=19mm] (hray) at (82.4,-25) {Prohibit Ray};
+    \node[inp, text width=18mm] (goal) at (110.9,-9.5) {Goal Pose};
+    \node[nn, text width=18mm, minimum height=10mm] (plan) at (110.9,-21.25) {Planner Model\\with CBF};
+    \node[mp, text width=11mm] (vel) at (129.4,-21.25) {Velocity};
+    % 行動
+    \node[inp, text width=13mm, \fadeA] (mot) at (148.8,-9.5) {Motor FB};
+    \node[nn, text width=13mm, minimum height=10mm, \fadeA] (uni) at (148.8,-21.25) {Unitree\\RL Walker};
+    % 矢印
+    \draw[ar, \fadeA] (rgb) -- (vlm);
+    \draw[ln, \fadeA] (vlm.east) -- (23.1,-21.25);
+    \draw[ar, \fadeA] (23.1,-21.25) |- (pmap.west);
+    \draw[ar, \fadeA] (23.1,-21.25) |- (hmap.west);
+    % Depth enters both 3D->2D from the left (bus on the left of the 3D->2D boxes).
+    \draw[ln] (depth.west) -- (52.5,-9.5) -- (52.5,-23.2);
+    \draw[ar] (52.5,-18.8) -- (56.9,-18.8);
+    \draw[ar] (52.5,-23.2) -- (56.9,-23.2);
+    % Preference Map -> 3D->2D (hops over the depth bus)
+    \draw[ar] (46.5,-16.2) -- (51.5,-16.2) arc[start angle=180, end angle=0, radius=1] -- (56.9,-16.2);
+    % Prohibit Map -> 3D->2D
+    \draw[ar] (46.5,-26.8) -- (56.9,-26.8);
+    % 3D->2D -> Ray
+    \draw[ar] (d1.east) -- (pray.west);
+    \draw[ar] (d2.east) -- (hray.west);
+    \draw[ln] (pray.east) -- (96.4,-17.5);
+    \draw[ln] (hray.east) -- (96.4,-25);
+    \draw[ar] (96.4,-17.5) |- ($(plan.west)+(0,1.7)$);
+    \draw[ar] (96.4,-25) |- ($(plan.west)+(0,-1.7)$);
+    \draw[ar] (goal) -- (plan);
+    \draw[ar] (plan) -- (vel);
+    \draw[ar, \fadeA] (vel) -- (uni);
+    \draw[ar, \fadeA] (mot) -- (uni);
+    \ifstrequal{#1}{todo}{%
+      \node[badge] at (vlm.north west) {2};
+      \node[badge] at (plan.north west) {1};
+      \node[badge] at (uni.north west) {3};
+    }{}%
+  \end{tikzpicture}}%
+}
+
+% 数式と短い説明
+\newcommand{\cit}[1]{{\scriptsize\color{muted}[#1]}}
+% 各ページ下端の出典（フッター）は，文字を 8pt → 7pt に小さくする．
+% （この文書では \fontsize の指定にも本文用の +1pt が加わるため，6pt 指定で 7pt になる）
+% 出典の中の \cit は，フッターの大きさに合わせて括弧だけにする．
+\newcommand{\srccit}[1]{[#1]}
+\renewcommand{\source}[1]{\gdef\insertsource{\fontsize{6}{7.5}\selectfont\let\cit\srccit#1}}
+\newcommand{\eqnote}[1]{\par\noindent{\color{muted}\scriptsize #1}\par}
+\newcommand{\eqrow}[2]{%
+  \par\vspace{0.12em}\noindent{\color{muted}\scriptsize #2\par}%
+  \lieq{#1}}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \labtitlepage{}
+\end{frame}
+
+% ---------- 研究の背景 ----------
+
+\begin{frame}{概要図}
+  \cardbalance
+  \includegraphics[width=\textwidth,height=48mm,keepaspectratio]{overview_labeled.png}
+  \takeawaybalance{速度 $(v_x,v_y,\omega)$ を出す局所プランナで，安全保障と好み選択の両方を扱う．}
+\end{frame}
+
+\begin{frame}{背景}
+  \source{\cit{1} IFR, 2025\enspace\cit{2} Frey et al., 2026\enspace\cit{3} Singamaneni et al., 2023\enspace\cit{4} Mavrogiannis et al., 2021}
+  \cardbalance
+  \infocard[green][22mm]{ロボットの社会導入}{%
+    \li ロボットの社会導入が注目されている
+    \lii 労働力不足の現場での活躍\cit{1}
+    \lii 不整地や災害現場などでの活躍\cit{2}}
+  \vspace{0.6em}
+  \infocard[blue][22mm]{社会に受け入れられるための主要件}{%
+    \li 安全性：Ex) 人にぶつからない\cit{3}
+    \li 任務遂行能力：Ex) 立往生せずにタスクをこなす\cit{4}}
+  \takeawaybalance{しかし，障害物は複雑に存在しており、細かい計画を何度も変更する必要がある}
+\end{frame}
+
+\begin{frame}{技術的背景}
+  \source{\cit{5} CLIPSeg: Lüddecke and Ecker, CVPR, 2022}
+  \cardbalance
+  \infocard[blue][22mm]{局所プランニング}{%
+    \li 周囲環境をリアルタイムに知覚
+    \li 障害物をよける行動を生成}
+  \vspace{0.6em}
+  \infocard[green][22mm]{AI による環境の意味的理解}{%
+    \li Segmentation\cit{5}，VLM
+    \li 単なる形状ではなく，「人・草」などの意味の識別}
+  \takeawaybalance{「意味の理解（コスト）」を「適切な制御（プランニング）」に結びつけることで、複雑な回避を目指す}
+\end{frame}
+
+\begin{frame}{従来の局所プランニング}
+  \source{\cit{6} VERN: Sathyamoorthy et al., 2023\enspace\cit{7} Trav-Aware: Zhang et al., 2024}
+  \cardbalance
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \infocard[red][19mm]{絶対的な禁止（規範）}{%
+        \li 人，壁，崖など．何があっても侵入不可
+        \li 禁止行動の指示}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \infocard[green][19mm]{相対的な嗜好（効率）}{%
+        \li 草，泥，氷など
+        \li 避けたいが，ほかに道がなければ通るしかない}
+    \end{column}
+  \end{columns}
+  \vspace{0.35em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \centering{\scriptsize\color{muted}↓ 従来の表現\par}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \centering{\scriptsize\color{muted}↓ 従来の表現\par}
+    \end{column}
+  \end{columns}
+  \vspace{0.1em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \infocard[red][23mm]{占有型 ｜ VERN\cit{6}}{%
+        \li バイナリ表現
+        \li 進入禁止を厳密に守れる
+        \li 路面状況の嗜好を反映しづらい}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \infocard[green][23mm]{線形和型 ｜ Trav-Aware\cit{7}}{%
+        \li 重み付きコスト
+        \li 細かい路面コストを表現できるが累積コスト
+        \li 重み調整次第で，禁止領域に侵入するリスク}
+    \end{column}
+  \end{columns}
+  \takeawaybalance{絶対的な禁止（規範）を守りつつ，相対的な嗜好（効率）を加味した経路選択を両立したい．}
+\end{frame}
+
+% ---------- 提案 ----------
+
+\begin{frame}{提案 ｜ アーキテクチャ}
+  \source{\cit{8} Unitree RL Lab: Unitree Robotics, GitHub, 2025\enspace\cit{9} Isaac Lab: Mittal et al., 2025\enspace\cit{10} SEA-Nav: Chen et al., 2026}
+  \cardbalance
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \infocard[blue]{上位レイヤ}{%
+        \li VLM ベースの地形採点
+        \li 禁止領域の区別}
+    \end{column}
+    \hfill
+    \begin{column}{0.32\textwidth}
+      \infocard[orange]{中位レイヤ\cit{10}}{%
+        \li 局所プランナ
+        \li 安全性の保障}
+    \end{column}
+    \hfill
+    \begin{column}{0.32\textwidth}
+      \infocard[green]{下位レイヤ\cit{8}\cit{9}}{%
+        \li 四足歩行コントローラ
+        \li Unitree 公式の環境で学習}
+    \end{column}
+  \end{columns}
+  \vspace{0.5em}
+  \archdiagram[full]
+  \takeawaybalance{三つのレイヤに分けて，禁止と嗜好を扱う．}
+\end{frame}
+
+\begin{frame}{中位レイヤ ｜ 局所プランナ}
+  \cardbalance
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.56\textwidth}
+      \infocard[green]{入力：360 度 60 本の 2 つのレイ}{%
+        \li 禁止レイ：禁止エリアまでの最小距離
+        \li 嗜好レイ：0--1 m，1--2 m，2--3 m の地形スコアの平均}
+    \end{column}
+    \hfill
+    \begin{column}{0.42\textwidth}
+      \infocard[blue]{出力：CBF 後の速度ベクトル}{%
+        \li $(v_x,v_y,\omega)$
+        \li 禁止レイで CBF を適用}
+    \end{column}
+  \end{columns}
+  \vspace{0.1em}
+  \archdiagram[mid]
+  \takeawaybalance{嗜好レイで地形を選び，禁止レイで CBF をかける．}
+\end{frame}
+
+% ---------- 実験 ----------
+
+\begin{frame}{2種類のレイ}
+  \source{\cit{10} SEA-Nav: Chen et al., 2026}
+  \cardbalance
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \infocard[red][17mm]{禁止：人，壁，木\cit{10}}{%
+        \li 禁止レイに写す
+        \li 点数はつけない}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \infocard[green][17mm]{嗜好：舗装，草，砂，高い草}{%
+        \li 舗装 1 〜 高い草 0 で点数をつける
+        \li 0--1 m，1--2 m，2--3 m の範囲で平均点}
+    \end{column}
+  \end{columns}
+  \vspace{0.5em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[height=30mm]{env_prohibit.png}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[height=30mm]{env_pref.png}
+    \end{column}
+  \end{columns}
+  \takeawaybalance{禁止は点数無し，嗜好は 0〜1 の点数の平均をレイにする．}
+\end{frame}
+
+\begin{frame}{質点モデルでの実験}
+  \cardbalance
+  \infocard[green]{単純なモデル化}{%
+    \li RealSense でオブジェクトの意味を認識(前方左右43度)，LiDAR でオブジェクトの占有を認識
+    \li 歩かせると重いため，質点にして実験}
+  \vspace{0.6em plus 50fill}
+  % env_view_right.png は 2 枚（横から／上から）が縦に並んでいるので，半分ずつ切り出して左右に並べる．
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \adjustbox{trim=0 {.5\height} 0 0,clip,width=0.88\linewidth}{\includegraphics{env_view_right.png}}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \centering
+      \adjustbox{trim=0 0 0 {.5\height},clip,width=0.88\linewidth}{\includegraphics{env_view_right.png}}
+    \end{column}
+  \end{columns}
+  \takeawaybalance{RealSense でが見える範囲で意味を，LiDARで占有を把握するようなモデルで実験を行う}
+\end{frame}
+
+
+
+\begin{frame}{報酬設計}
+  \centering
+  {\footnotesize $R = R_{\mathrm{reach}} + R_{\mathrm{velo}} + R_{\mathrm{stuck}} + R_{\mathrm{term}}$\par}
+  \vspace{0.3em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \infocard[blue][46mm]{進行方向の報酬}{%
+        \eqrow{$R_{\mathrm{velo}} = \Delta t\,\bigl(4v_xu_x\,g_{\mathrm{walk}} - |v_y|\bigr)$}%
+          {前へ速く進むほど加点，横ずれは減点}
+        \eqrow{$g_{\mathrm{walk}} = (1-w)\,g_{\mathrm{here}} + w\,(4g_{\mathrm{dir}} - 3g_{\max})$}%
+          {歩きやすい地形ほど加点}
+        \eqrow{$w=\mathrm{clip}\!\left(\dfrac{d-0.5}{1},\,0,\,1\right)$}%
+          {目的地までの距離 $d$ が近くなるほど足元の重みを優先}}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \infocard[orange][46mm]{イベント報酬}{%
+        %\eqnote{$\Delta t=0.1$，$d$：ゴールまでの距離，$u_x$：機首とゴールの余弦}
+        \eqrow{$R_{\mathrm{reach}} = 5$}{ゴールに着いたら加点}
+        \eqrow{$R_{\mathrm{stuck}} = -\Delta t$}{時間がたつほど減点}
+        \eqrow{$R_{\mathrm{term}} = -10$}{2 秒を超え，直近 2 秒の移動が 0.1 m 未満のとき}}
+    \end{column}
+  \end{columns}
+  \takeaway{報酬は，到達・進行方向・停滞・終了の 4 項の和である．}
+\end{frame}
+
+% ---------- 結果 ----------
+
+\begin{frame}{結果 ｜ 歩行経路}
+  \cardbalance
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \chip[blue]{グリッドマップ}\par\vspace{0.4em}
+      \includegraphics[width=0.485\linewidth]{grid_17.png}\hfill
+      \includegraphics[width=0.485\linewidth]{grid_18.png}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \centering
+      \chip[green]{ランダムマップ}\par\vspace{0.4em}
+      \includegraphics[width=0.485\linewidth]{grid_16.png}\hfill
+      \includegraphics[width=0.485\linewidth]{grid_19.png}
+    \end{column}
+  \end{columns}
+  \takeawaybalance{なるべく近くに低コストの地形があれば，その地形を通っている．}
+\end{frame}
+
+\begin{frame}{結果 ｜ 地形の選択}
+  \cardbalance
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \parbox[t][5mm][c]{\linewidth}{\centering\chip[blue]{グリッドマップ}}\par\vspace{0.3em}
+      \resizebox{\linewidth}{!}{\scriptsize
+      \setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.3}
+      \begin{tabular}{lccc>{\columncolor{corange}}c>{\columncolor{corange}}c}
+        \toprule
+        クラス & 面積比 & 時間比 & 距離比 & 時間/面積 & 距離/面積 \\
+        \midrule
+        舗装 & 70.0\% & 81.8\% & 82.8\% & 1.17 & 1.18 \\
+        低い草 & 12.7\% & 10.8\% & 9.7\% & 0.85 & 0.76 \\
+        砂 & 8.0\% & 4.0\% & 4.0\% & 0.50 & 0.50 \\
+        高い草 & 9.4\% & 3.5\% & 3.5\% & 0.37 & 0.37 \\
+        \bottomrule
+      \end{tabular}}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \centering
+      \parbox[t][5mm][c]{\linewidth}{\centering\chip[green]{ランダムマップ}}\par\vspace{0.3em}
+      \resizebox{\linewidth}{!}{\scriptsize
+      \setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.3}
+      \begin{tabular}{lccc>{\columncolor{corange}}c>{\columncolor{corange}}c}
+        \toprule
+        クラス & 面積比 & 時間比 & 距離比 & 時間/面積 & 距離/面積 \\
+        \midrule
+        舗装 & 70.1\% & 69.4\% & 70.0\% & 0.99 & 1.00 \\
+        低い草 & 11.9\% & 17.0\% & 16.9\% & 1.42 & 1.41 \\
+        砂 & 9.3\% & 8.2\% & 8.0\% & 0.89 & 0.86 \\
+        高い草 & 8.7\% & 5.4\% & 5.1\% & 0.62 & 0.59 \\
+        \bottomrule
+      \end{tabular}}
+    \end{column}
+  \end{columns}
+  \vspace{0.5em}
+  \infocard[orange]{考察}{%
+    \li グリッドマップ：ほぼすべての地形の隣に舗装があるため、全体的に舗装が選ばれる
+    \li ランダムマップ：ランダムに地形が配置されているため、比較的低い舗装と低い草の両方が選ばれる}
+  \takeawaybalance{より低いコストの地形の割合が，実際の面積より大きくなっている．}
+\end{frame}
+
+\begin{frame}{結果 ｜ 障害物}
+  \cardbalance
+  \centering
+  {\scriptsize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lcccc}
+    \toprule
+    & \multicolumn{2}{c}{グリッドマップ} & \multicolumn{2}{c}{ランダムマップ} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+    障害物との隙間 & 介入率 & 平均補正率 & 介入率 & 平均補正率 \\
+    \midrule
+    0.40--0.50 m & 98\% & 0.61 m/s，47° & 95\% & 0.46 m/s，32° \\
+    0.50--0.55 m & 80\% & 0.46 m/s，32° & 71\% & 0.41 m/s，26° \\
+    0.55--0.60 m & 57\% & 0.32 m/s，26° & 48\% & 0.31 m/s，16° \\
+    0.60--0.65 m & 21\% & 0.22 m/s，12° & 11\% & 0.12 m/s，6° \\
+    0.65 m 以上 & 0\% & なし & 0\% & なし \\
+    \bottomrule
+  \end{tabular}}
+  \vspace{0.5em}
+  \par\raggedright
+  \infocard[orange]{考察}{%
+    \li 障害物と近くなるほど介入が増えている
+    \li しかし，NN 自体が障害物を避けられていない状況
+    \li 報酬で少し離れるような項を付けたほうが良い可能性がある}
+  \takeaway{障害物に近いほど CBF の介入は増えるが，NN 自体はまだ避けきれていない．}
+\end{frame}
+
+% ---------- まとめ・今後 ----------
+
+\begin{frame}{現状の結論}
+  \cardbalance
+  \infocard[green][24mm]{わかったこと}{%
+    \li 嗜好レイを見ることで，歩きやすい地形を選べている
+    \li 禁止レイを見ることで，障害物に近くなると CBF が介入している}
+  \vspace{0.6em}
+  \infocard[orange][25mm]{確定していないこと}{%
+    \li 嗜好レイをなくしたら，歩きやすい地形を選ばないこと
+    \li 禁止レイをなくしたら，障害物により当たらなくなること
+    \li 全部 1 つのマップで入力したときとの差分}
+  \takeawaybalance{嗜好レイ・禁止レイそれぞれの効果は，アブレーション的な比較で確かめる．}
+\end{frame}
+
+\begin{frame}{これからすること ｜ アブレーション的な比較}
+  \source{\cit{6} VERN: Sathyamoorthy et al., 2023\enspace\cit{7} Trav-Aware: Zhang et al., 2024\enspace\cit{10} SEA-Nav: Chen et al., 2026}
+  \cardbalance
+  \centering
+  {\footnotesize
+  \setlength{\tabcolsep}{2pt}
+  \renewcommand{\arraystretch}{1.3}
+  \newcommand{\cc}[1]{\multicolumn{1}{>{\centering\arraybackslash}p{24mm}}{#1}}
+  \begin{tabular}{l*{3}{>{\centering\arraybackslash}p{24mm}}}
+    \toprule
+    & \cc{嗜好レイ} & \cc{両方} & \cc{占有レイ} \\
+    \midrule
+    CBF あり & & \cellcolor{cgreen}\textbf{\textcolor{cgreentt}{提案}} & \parbox{24mm}{\centering 文献\\（SEA-Nav）\cit{10}} \\
+    CBF なし & \parbox{24mm}{\centering 文献\\（Trav-Aware）\cit{7}} & & \parbox{24mm}{\centering 文献\\（VERN）\cit{6}} \\
+    \bottomrule
+  \end{tabular}}
+  \par\vspace{0.2em}
+  {\scriptsize\color{muted}※「文献」と示されているのは，近い形のアーキテクチャになっているものがあるということ\par}
+  \vspace{0.5em}
+  \par\raggedright
+  \infocard[blue]{評価方法}{%
+    \li 達成率
+    \li 禁止：接触ダメージ（衝突の勢いと回数）、CBFの介入率
+    \li 嗜好：ロボットの重心が描くルートのコスト，地形の面積比率と歩行時間比率}
+  \takeaway{提案手法を，レイの入力と CBF の有無を変えた構成と比べる．}
+\end{frame}
+
+\begin{frame}{これからすること ｜ 全体の流れ}
+  \cardbalance
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \infocard[orange][14mm]{1}{局所プランナのアブレーション的比較}
+    \end{column}
+    \hfill
+    \begin{column}{0.32\textwidth}
+      \infocard[blue][14mm]{2}{VLM（仮）による地形採点と禁止区分け}
+    \end{column}
+    \hfill
+    \begin{column}{0.32\textwidth}
+      \infocard[green][14mm]{3}{実機適用}
+    \end{column}
+  \end{columns}
+  \vspace{0.5em}
+  \archdiagram[todo]
+  \takeawaybalance{局所プランナの比較，VLM による採点，実機適用の三つを進める．}
+\end{frame}
+
+% ---------- 参考文献 ----------
+
+\begin{frame}{参考文献}
+  \cardbalance
+  {\scriptsize
+  \noindent\hangindent=5mm\hangafter=1 \cit{1}\hspace{0.6em}International Federation of Robotics (IFR). World Robotics 2025 press conference presentation. 2025.09.25. \texttt{https://ifr.org/downloads/press\_docs/PressConference2025\_presentation.pdf}\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{2}\hspace{0.6em}Frey, J., et al. Advances, challenges, and opportunities for legged robots. Science Robotics, 2026. arXiv:2607.28952.\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{3}\hspace{0.6em}Singamaneni, P. T., et al. A Survey on Socially Aware Robot Navigation: Taxonomy and Future Challenges. arXiv:2311.06922, 2023.\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{4}\hspace{0.6em}Mavrogiannis, C., et al. Core Challenges of Social Robot Navigation: A Survey. arXiv:2103.05668, 2021.\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{5}\hspace{0.6em}Lüddecke, T., Ecker, A. Image Segmentation Using Text and Image Prompts. CVPR, 2022. arXiv:2112.10003.\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{6}\hspace{0.6em}Sathyamoorthy, A. J., et al. VERN: Vegetation-aware Robot Navigation in Dense Unstructured Outdoor Environments. arXiv:2303.14502, 2023.\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{7}\hspace{0.6em}Zhang, H., et al. Traversability-Aware Legged Navigation by Learning from Real-World Visual Data. arXiv:2410.10621, 2024.\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{8}\hspace{0.6em}Unitree Robotics. unitree\_rl\_lab. GitHub, 2025. \texttt{https://github.com/unitreerobotics/unitree\_rl\_lab}\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{9}\hspace{0.6em}Mittal, M., et al. (NVIDIA). Isaac Lab: A GPU-Accelerated Simulation Framework for Multi-Modal Robot Learning. arXiv:2511.04831, 2025.\par\vspace{0.12em}
+  \noindent\hangindent=5mm\hangafter=1 \cit{10}\hspace{0.6em}Chen, S., et al. SEA-Nav: Efficient Policy Learning for Safe and Agile Quadruped Navigation in Cluttered Environments. arXiv:2603.09460, 2026.\par\vspace{0.12em}
+  }
+  \takeawaybalance{注)参考文献としてAIがただ調べただけで内容の確認が必要なものも含まれる}
+\end{frame}
+
+\end{document}

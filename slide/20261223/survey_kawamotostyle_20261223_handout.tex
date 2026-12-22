@@ -1,0 +1,811 @@
+% コンパイル（slide/20261223/ で実行。PDFは slide/out/20261223/ 、他は build/）:
+%   ../lualatex-dated.sh -synctex=1 -interaction=nonstopmode -file-line-error -output-directory=out survey_kawamotostyle_20261223_handout.tex
+\documentclass[aspectratio=169,10pt,t,handout]{beamer}
+\usepackage[ja]{labslide}
+\usepackage{multirow,array,colortbl,booktabs}
+% 本文・見出し・脚注など、指定されている文字サイズを一律に 1pt 大きくする．
+\makeatletter
+\newdimen\labvtwo@size
+\newskip\labvtwo@skip
+\let\labvtwo@set@fontsize\set@fontsize
+\def\set@fontsize#1#2#3{%
+  \@defaultunits\labvtwo@size#2pt\relax\@nnil
+  \advance\labvtwo@size by 1pt\relax
+  \@defaultunits\labvtwo@skip#3pt\relax\@nnil
+  \advance\labvtwo@skip by 1pt\relax
+  \begingroup
+    \edef\x{\endgroup
+      \noexpand\labvtwo@set@fontsize{\unexpanded{#1}}{\strip@pt\labvtwo@size}{\the\labvtwo@skip}%
+    }\x
+}
+\makeatother
+\usetikzlibrary{fit,backgrounds,calc,positioning}
+
+\makeatletter
+\setlength{\beamer@frametopskip}{0mm}
+\makeatother
+\setbeamertemplate{frametitle}{%
+  \vspace{4.2mm}%
+  {\usebeamerfont{frametitle}\color{ink}\insertframetitle\par}%
+  \vspace{0.4mm}%
+  {\color{ruleblue}\rule{\textwidth}{0.7pt}\par}%
+  \vspace{1.1mm}%
+  \ifx\insertframesubtitle\@empty\else
+    {\footnotesize\color{muted}\insertframesubtitle\par}%
+    \vspace{1.2mm}%
+  \fi
+}
+
+\definecolor{cviolet}{HTML}{F3E8F6}
+\definecolor{cviolettt}{HTML}{7A458E}
+\definecolor{cred}{HTML}{F8E6E6}
+\definecolor{credtt}{HTML}{C44545}
+\definecolor{tabhead}{HTML}{22324A}
+\definecolor{tabrow}{HTML}{F3F4F6}
+\renewcommand{\usecardcolor}[1]{%
+  \def\cardfill{cgreen}%
+  \def\cardtitlec{cgreentt}%
+  \ifstrequal{#1}{red}{%
+    \def\cardfill{cred}%
+    \def\cardtitlec{credtt}%
+  }{}%
+  \ifstrequal{#1}{orange}{%
+    \def\cardfill{corange}%
+    \def\cardtitlec{corangett}%
+  }{}%
+  \ifstrequal{#1}{blue}{%
+    \def\cardfill{cblue}%
+    \def\cardtitlec{cbluett}%
+  }{}%
+  \ifstrequal{#1}{green}{%
+    \def\cardfill{cgreen}%
+    \def\cardtitlec{cgreentt}%
+  }{}%
+  \ifstrequal{#1}{violet}{%
+    \def\cardfill{cviolet}%
+    \def\cardtitlec{cviolettt}%
+  }{}%
+  \ifstrequal{#1}{plain}{%
+    \def\cardfill{cplain}%
+    \def\cardtitlec{cplaintt}%
+  }{}%
+  \ifstrequal{#1}{gray}{%
+    \def\cardfill{cplain}%
+    \def\cardtitlec{cplaintt}%
+  }{}%
+}
+
+\graphicspath{{fig/}{../20261007/fig/survey/}}
+
+\kicker{サーベイ}
+\title{安全保障と好み選択を\\両立する局所プランナ}
+\subtitle{PACER と SPACER}
+\date{2026年12月}
+
+\newcommand{\li}{%
+  \ifvmode\else\par\fi
+  \noindent\hangindent=1.15em\hangafter=1
+  \makebox[1.15em][l]{\textcolor{ruleblue}{\textbullet}}\ignorespaces}
+\newcommand{\lii}{%
+  \ifvmode\else\par\fi
+  \noindent\hspace{1.0em}\hangindent=2.15em\hangafter=1
+  \makebox[1.05em][l]{\textcolor{muted}{\textendash}}\ignorespaces}
+\newcommand{\lieq}[1]{%
+  \par\nobreak
+  \noindent\hangindent=2.3em\hangafter=1
+  \hspace*{2.3em}{\scriptsize #1}\ignorespaces}
+
+\newcommand{\cardbalance}{\par\vspace*{-\topskip}\vspace{0pt plus 1fill}}
+\newcommand{\takeawaybalance}[1]{%
+  \par\vspace{0.15em plus 1fill}%
+  \begingroup
+  \setlength{\fboxsep}{5pt}%
+  \noindent\colorbox{ink}{%
+    \parbox[c]{\dimexpr\textwidth-10pt\relax}{%
+      \color{white}\footnotesize #1}}%
+  \endgroup
+}
+
+\RenewDocumentCommand{\infocard}{O{green} o m m}{%
+  \usecardcolor{#1}%
+  \IfValueTF{#2}{\def\cardminh{#2}}{\def\cardminh{0pt}}%
+  \begin{tikzpicture}[baseline=(card.north)]
+    \node[
+      anchor=north west,
+      fill=\cardfill,
+      text width=\dimexpr\linewidth-14pt\relax,
+      minimum height=\cardminh,
+      inner xsep=6.5pt,
+      inner ysep=4pt,
+      align=flush left
+    ] (card) {%
+      {\color{\cardtitlec}\bfseries #3}\par\vspace{0.15em}%
+      {\color{body}\footnotesize #4\par}%
+    };
+  \end{tikzpicture}%
+}
+
+\newcommand{\tabhead}[1]{\cellcolor{tabhead}\textcolor{white}{\bfseries #1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \labtitlepage{}
+\end{frame}
+
+% ハンドアウト v5 の p2 をそのまま使う
+\begin{frame}{研究テーマ ｜ ロボットの制御系}
+  \centering
+  \begin{tikzpicture}[node distance=6.5mm]
+    \node[kworange, text width=24mm, minimum height=8mm] (c) {コントローラ};
+    \node[kwgreen, text width=24mm, minimum height=8mm, right=of c] (p) {局所プランナ};
+    \node[kwblue, text width=24mm, minimum height=8mm, right=of p] (g) {歩行モデル};
+    \node[kwpurple, text width=24mm, minimum height=8mm, right=of g] (m) {モータ};
+    \draw[kwarr] (c) -- (p)
+      node[midway, below=4mm, font=\scriptsize, text=muted] {目標座標};
+    \draw[kwarr] (p) -- (g)
+      node[midway, below=4mm, font=\scriptsize, text=muted] {目標速度};
+    \draw[kwarr] (g) -- (m)
+      node[midway, below=4mm, font=\scriptsize, text=muted] {トルク};
+  \end{tikzpicture}
+
+  \vspace{1.5em}
+  \includegraphics[width=\textwidth,height=35mm,keepaspectratio]{img001.png}
+
+  \takeaway{一般的に、入力は3つの変換を経てモータに届く}
+\end{frame}
+
+% ハンドアウト v5 の p3 をそのまま使う
+\begin{frame}{研究テーマ ｜ 局所プランナ}
+  \centering
+  \begin{tikzpicture}[node distance=6.5mm]
+    \node[kworange, text width=24mm, minimum height=8mm, opacity=0.2] (c) {コントローラ};
+    \node[kwgreen, text width=24mm, minimum height=8mm, right=of c] (p) {局所プランナ};
+    \node[kwblue, text width=24mm, minimum height=8mm, right=of p] (g) {歩行モデル};
+    \node[kwpurple, text width=24mm, minimum height=8mm, right=of g, opacity=0.2] (m) {モータ};
+    \draw[kwarr] (c) -- (p)
+      node[midway, below=4mm, font=\scriptsize, text=muted] {目標座標};
+    \draw[kwarr] (p) -- (g)
+      node[midway, below=4mm, font=\scriptsize, text=muted] {目標速度};
+    \draw[kwarr] (g) -- (m)
+      node[midway, below=4mm, font=\scriptsize, text=muted] {トルク};
+  \end{tikzpicture}
+
+  \includegraphics[width=\textwidth,height=35mm,keepaspectratio]{img002.png}
+
+  \takeaway{目標速度を、「安全保障」と「好み選択」の両方に対応させる局所プランナの研究を行う}
+\end{frame}
+
+\begin{frame}{嗜好の評価に関する論文}
+  \infocard[green][24mm]{1本目 ｜ PACER}{%
+    \li L. Mao, G. Warnell, P. Stone, and J. Biswas
+    \li ``PACER: Preference-conditioned all-terrain costmap generation,''
+    \li \textit{IEEE Robotics and Automation Letters}, vol.~10, no.~5, pp.~4572--4579, 2025.}
+  \vspace{0.4em}
+  \infocard[blue][24mm]{2本目 ｜ SPACER}{%
+    \li L. Mao, G. Warnell, P. Stone, and J. Biswas
+    \li ``Terrain costmap generation via scaled preference conditioning,''
+    \li \textit{arXiv preprint arXiv:2511.11529}, 2025.}
+
+  \takeaway{1本目は好みの序列でコストマップを出し，2本目は好みの強さと可変長コンテキストまで扱う．}
+\end{frame}
+
+% ---------- PACER ----------
+
+\begin{frame}{PACER: Preference-conditioned all-terrain costmap generation}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \centering
+  \includegraphics[width=\textwidth,height=48mm,keepaspectratio]{pacer_overview.png}
+
+  \takeaway{3組の地形画像コンテキストを入れれば，コンテキストに合わせた序列のコストマップが出力される}
+\end{frame}
+
+\begin{frame}{背景}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \infocard[blue][28mm]{人の好みに合わせた手ような環境下における堅牢な自立歩行}{%
+    \li 地形好みの考慮（舗装 $>$ 泥）
+    \li 社会的なルールの考慮（歩道 $>$ 車道）}
+  \vspace{0.45em}
+  \infocard[orange][18mm]{コストベースプランニング}{%
+    \li 各地形にコストをつける}
+
+  \takeaway{好みに沿った地形コストを付け，コストベースで経路を選ぶ．}
+\end{frame}
+
+\begin{frame}{コストを評価する従来研究}
+  \source{Mao et al., IEEE RA-L, 2025}
+  {\footnotesize\color{muted}\bfseries 【従来研究】}\par\vspace{0.25em}
+  \centering
+  {\scriptsize
+  \setlength{\tabcolsep}{3.2pt}
+  \renewcommand{\arraystretch}{1.22}
+  \begin{tabular}{L{18mm} L{36mm} L{40mm} L{42mm}}
+    \tabhead{} & \tabhead{概要} & \tabhead{分布外データ(OOD)} & \tabhead{好みの変更} \\
+    Semantic & 分類後にスコアを反映 & $\triangle$：新たなラベルが必要 & ◎：スコアを変えるだけ \\
+    \rowcolor{tabrow}
+    逆強化学習 & コストマップを逆算 & $\triangle$：新たなデモが必要 & $\triangle$：大量のデータで再学習 \\
+    表現学習手法 & 近い特徴量ごとにクラスタ化 & ○：適宜クラスタを構成 & $\triangle$：コスト関数の再学習が必要 \\
+  \end{tabular}}
+
+  \vspace{0.55em}
+  \raggedright
+  \infocard[green]{【提案要件】}{%
+    \li 基盤採点器として：地形に対する好みの事前分布を表現できる
+    \li 分布外データ対応：未知の地形にも好みに沿ったコストを割り当てられる
+    \li 好みの変更へ対応：多様な好みのコンテキストに対応できる}
+
+  \takeaway{この3条件を満たすようにPACERを定義する}
+\end{frame}
+
+\begin{frame}{コストの定義}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \centering
+  \[
+    \mathcal{J}(\Gamma)
+    =
+    \mathcal{J}_{\mathrm{geometric}}(\Gamma)
+    +
+    \alpha\,\mathcal{J}_{\mathrm{social}}(\Gamma)
+    +
+    \beta\,\mathcal{J}_{\mathrm{terrain}}(\Gamma)
+  \]
+  {\footnotesize\color{body}
+  $\Gamma$ を経路，$\mathcal{J}$ をその経路のコストとすると，コストは3つに分けて定義されている}
+
+  \vspace{0.55em}
+  \raggedright
+  \infocard[blue][22mm]{コストの内訳}{%
+    \li 幾何コスト　：　凸凹など
+    \li 社会性コスト：　マナーなど
+    \li 地形コスト　：　足場の安定状態、摩擦状態など}
+
+  \takeaway{この3つから、ロボット自身・外部の人などへの影響を考えたコストを定義を考える}
+\end{frame}
+
+\begin{frame}{コストの生成}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \infocard[blue][28mm]{用意できるもの}{%
+    \li $T\in\mathcal{T}$：観測しうる地形マップ(の集まり)
+    \li $I=O(x,T)\in\mathcal{I}$：カメラ($O$)などで観測しうる画像(の集まり)
+    \li $H\in\mathcal{H}$：人の好み=コンテキスト(の集まり)}
+  \vspace{0.4em}
+  \infocard[orange][20mm]{コストマップの生成関数 $R$}{%
+    \li $R:\mathcal{I}\times\mathcal{H}\rightarrow\mathcal{C}$：ある画像 $I$ とある好み $H$ $\rightarrow$ コストマップ $C$}
+
+  \takeaway{コストマップは、画像と好み(コンテキスト)から決まる}
+\end{frame}
+
+\begin{frame}{コストマップの生成関数 $R$}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.42\textwidth}
+      \infocard[blue][28mm]{【入力】}{%
+        \li 人の好みの抜粋 $\hat{H}$
+        \lii 2枚の画像の組
+        \lii 左：好ましいほう
+        \lii 右：好ましくない方
+        \li 画像 $I$}
+      \vspace{0.35em}
+      \infocard[green][14mm]{【出力】}{%
+        \li 画像 $I$ に対するコストマップ $C$}
+    \end{column}
+    \hfill
+    \begin{column}{0.55\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=52mm,keepaspectratio]{pacer_function_r.png}
+    \end{column}
+  \end{columns}
+
+  \takeaway{コンテキストの画像組を変えることで、コストが変わることを期待している}
+\end{frame}
+
+\begin{frame}{学習データセット}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \infocard[blue][42mm]{データ}{%
+    \li 入力画像 $I$：実データ950枚
+    \li 入力コンテキスト用画像 $\hat{H}$：各地形ラベルパッチ800枚
+    \li 理論上 $n=L\log L$ ペアで表現が必要　※$L$種類のソートと同じ
+    \li $n=3$ で固定
+    \li 実験では $L=5$ で検証
+    \lii concrete（コンクリート）$>$ pebble（砂利）$>$ grass（芝生）$>$ marble（マーブル）$>$ bush（茂み）
+    \lii $L=5$ とすると、$L\log_2 L\approx 11.6$ ペアだが、実験では $n=3$ で固定}
+
+  \takeaway{少ないコンテキストでも、地形の序列が正しく反映できるのかも含めて検証する}
+\end{frame}
+
+\begin{frame}{学習方法}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \centering
+  {\scriptsize
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.18}
+  \begin{tabular}{L{24mm} L{32mm} L{32mm} L{42mm}}
+    \tabhead{} & \tabhead{入力画像 $I$} & \tabhead{好みコンテキスト $H$} & \tabhead{狙い} \\
+    Phase1\newline ※100Epochs & 実データ & 現実的 & コンテキストが不十分でも妥当な判断をする \\
+    \rowcolor{tabrow}
+    Phase2\newline ※5Epochs & 実データ & 現実的 $+$ ランダム & コンテキストが矛盾してても、今のコンテキストに従う \\
+    Phase3\newline ※100Epochs & 実データ $+$ 合成データ & 現実的 $+$ ランダム & 未知の地形に対応できるようにする \\
+  \end{tabular}}
+
+  \vspace{0.4em}
+  \raggedright
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \infocard[blue][20mm]{【入力画像】}{%
+        \li 実データ：コンクリート、砂利、芝生、マーブル、茂み
+        \li 合成データ：実データの一部の地形をテクスチャごと他の地形に入れ替える(14種類)}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \infocard[orange][20mm]{【コンテキスト】}{%
+        \li 現実的：コンクリート $>$ 砂利 $>$ 芝生 $>$ マーブル $>$ 茂み
+        \li ランダム：現実とは関係なくランダムに点数をつける}
+    \end{column}
+  \end{columns}
+
+  \takeaway{3段階の学習でコンテキストに基づいた点数を付けれるように学習する}
+\end{frame}
+
+\begin{frame}{実験}
+  \source{Mao et al., IEEE RA-L, 2025}
+  {\footnotesize\color{body}
+  環境とコンテキストをそれぞれ「既知地形」「未知地形」を使った4パターンを実験\\
+  ※「既知地形」とは、学習に使われた地形のこと}
+
+  \vspace{0.3em}
+  \centering
+  {\scriptsize
+  \setlength{\tabcolsep}{5pt}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{L{28mm} L{48mm} L{48mm}}
+    \tabhead{} & \tabhead{環境既知} & \tabhead{環境未知()} \\
+    コンテキスト有益 &
+      \textbf{1a}\newline 環境：既知地形\newline コンテキスト：既知地形 &
+      \textbf{2a}\newline 環境：未知地形\newline コンテキスト：未知地形 \\
+    \rowcolor{tabrow}
+    コンテキスト無情報 &
+      \textbf{1b}\newline 環境：既知地形\newline コンテキスト：未知地形 &
+      \textbf{2b}\newline 環境：未知地形\newline コンテキスト：既知地形 \\
+  \end{tabular}}
+
+  \vspace{0.4em}
+  \raggedright
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \infocard[orange][16mm]{【比較手法】}{%
+        \li STERLING：表現学習　※未知のコストで再学習が必要
+        \li Classifier：分類器　※未知の地形を識別できないはず}
+    \end{column}
+    \hfill
+    \begin{column}{0.49\textwidth}
+      \infocard[blue][16mm]{【評価指標】}{%
+        \li 選択されたルート全体のうち、地形コスト High, Middle, Low を選択した割合}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{結果}
+  \source{Mao et al., IEEE RA-L, 2025, Tab.~I・Tab.~II}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=24mm,keepaspectratio]{pacer_tab1.png}\\[0.25em]
+      \includegraphics[width=\linewidth,height=22mm,keepaspectratio]{pacer_tab2.png}
+    \end{column}
+    \hfill
+    \begin{column}{0.40\textwidth}
+      \infocard[blue][22mm]{【既知地形のコスト評価】}{%
+        \li 既知地形のコンテキストでSTERLING同等
+        \li 未知地形のコンテキストでClassifer以上}
+      \vspace{0.3em}
+      \infocard[orange][20mm]{【未知地形のコスト評価】}{%
+        \li 対応した地形のコンテキストを入れることで、高い精度が得られている}
+    \end{column}
+  \end{columns}
+
+  \takeaway{環境に対応したコンテキスト画像を入れることで、コストの評価が改善する}
+\end{frame}
+
+\begin{frame}{アブレーション：3段階学習の重要性}
+  \source{Mao et al., IEEE RA-L, 2025, Tab.~III・Tab.~IV}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=24.6mm,keepaspectratio]{pacer_tab3.png}\\[0.18em]
+      \includegraphics[width=\linewidth,height=24.6mm,keepaspectratio]{pacer_tab4.png}
+    \end{column}
+    \hfill
+    \begin{column}{0.40\textwidth}
+      \infocard[orange][22mm]{【Phase2の検証】}{%
+        \li 1つの嗜好ルールしか知らない場合、ルールが逆順になるとコンテキストに従うことができない}
+      \vspace{0.3em}
+      \infocard[blue][22mm]{【Phase3の検証】}{%
+        \li 固定の地形の学習のみだと、未知地形に対する汎化性能が出ていない}
+    \end{column}
+  \end{columns}
+
+  \takeaway{Phase2(ルールの変更) や Phase3(未知地形の導入) の有効性が示されている}
+\end{frame}
+
+\begin{frame}{実機での実験}
+  \source{Mao et al., IEEE RA-L, 2025, Fig.~6・Tab.~VI}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=22mm,keepaspectratio]{pacer_fig6.png}\\[0.25em]
+      \includegraphics[width=\linewidth,height=24mm,keepaspectratio]{pacer_tab6.png}
+    \end{column}
+    \hfill
+    \begin{column}{0.40\textwidth}
+      \infocard[orange][14mm]{【Classifier】}{%
+        \li 照明条件等で正しい分類が難しかった}
+      \vspace{0.22em}
+      \infocard[blue][16mm]{【STERLING】}{%
+        \li バッチ表現が粗く、境目で失敗することが多かった}
+      \vspace{0.22em}
+      \infocard[green][16mm]{【PACER】}{%
+        \li 1回の推論で詳細なコストマップを生成できたため、成功率が高かった}
+    \end{column}
+  \end{columns}
+
+  \takeaway{4つの経路における実験で、PACERが最も高い成功率を示している}
+\end{frame}
+
+\begin{frame}{まとめ}
+  \source{Mao et al., IEEE RA-L, 2025}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.56\textwidth}
+      \infocard[green][36mm]{【貢献】}{%
+        \li 地形に対する好みの事前分布を表現できた
+        \li 多様な好みのコンテキストに対応できた
+        \li 未知の地形にも好みに沿ったコストを割り当てられた}
+    \end{column}
+    \hfill
+    \begin{column}{0.42\textwidth}
+      \infocard[orange][36mm]{【Limitation】}{%
+        \li キャンパス内における実験のみ
+        \li 地面が平坦であるという前提で行っている(ホモグラフィ変換の特性上)}
+    \end{column}
+  \end{columns}
+
+  \takeaway{PACERは、好みの事前分布・好みの変更・未知地形へのコスト割当の3条件を満たす．}
+\end{frame}
+
+\begin{frame}{嗜好の評価に関する論文}
+  \infocard[green][24mm]{1本目 ｜ PACER}{%
+    \li L. Mao, G. Warnell, P. Stone, and J. Biswas
+    \li ``PACER: Preference-conditioned all-terrain costmap generation,''
+    \li \textit{IEEE Robotics and Automation Letters}, vol.~10, no.~5, pp.~4572--4579, 2025.}
+  \vspace{0.4em}
+  \infocard[blue][24mm]{2本目 ｜ SPACER}{%
+    \li L. Mao, G. Warnell, P. Stone, and J. Biswas
+    \li ``Terrain costmap generation via scaled preference conditioning,''
+    \li \textit{arXiv preprint arXiv:2511.11529}, 2025.}
+
+  \takeaway{続いて，好みの強さと可変長コンテキストを扱う SPACER を見る．}
+\end{frame}
+
+% ---------- SPACER ----------
+
+\begin{frame}{SPACER： Terrain costmap generation via scaled preference conditioning}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \centering
+  \includegraphics[width=\textwidth,height=54mm,keepaspectratio]{spacer_overview.png}
+
+  \takeaway{可変長の好みペアと強さ $\alpha$ からコストマップを作り，経路が好みに合わせて変わる．}
+\end{frame}
+
+\begin{frame}{背景・従来手法}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \infocard[gray][18mm]{オフロード環境における自立ロボットのナビゲーションの課題}{%
+    \li 汎用性：未知の地形や複雑な地形を認識する
+    \li 適応性：ミッションの目的に応じて走行コストを柔軟に変更したい}
+  \vspace{0.45em}
+  \centering
+  {\scriptsize
+  \setlength{\tabcolsep}{3.2pt}
+  \renewcommand{\arraystretch}{1.22}
+  \begin{tabular}{L{18mm} L{36mm} L{42mm} L{40mm}}
+    \tabhead{} & \tabhead{概要} & \tabhead{汎用性(OOD地形認識)} & \tabhead{適応性(好みの変更)} \\
+    Semantic & 分類後にスコアを反映 & $\triangle$：新たなラベルが必要 & ◎：スコアを変えるだけ \\
+    \rowcolor{tabrow}
+    逆強化学習 & コストマップを逆算 & $\triangle$：新たなデモが必要 & $\triangle$：大量のデータで再学習 \\
+    表現学習手法 & 近い特徴量ごとにクラスタ化 & ○：適宜クラスタを構成 & $\triangle$：コスト関数の再学習が必要 \\
+  \end{tabular}}
+
+  \takeaway{未知地形への汎用性と，好みに応じたコスト変更の両方を満たしたい．}
+\end{frame}
+
+\begin{frame}{PACERの特徴 と SPACERで目指すこと}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \infocard[green][24mm]{【PACER】}{%
+    \li 2つの地形の\textbf{優劣}を好みとして学習させる
+    \li \textbf{常に3つの優劣の組み合わせ}をコンテキストとして入れる
+    \li 再学習無しで、コンテキストに従った地形コストを出力する}
+  \vspace{0.4em}
+  \infocard[blue][24mm]{【SPACER】}{%
+    \li 2つの地形の優劣と\textbf{「その好みの強さ」}も一緒に学習させる
+    \li \textbf{固定長ではなく、常に複数の優劣の組み合わせ}をコンテキストして入れる
+    \li 再学習無しで、コンテキストに従った地形コストを出力する}
+
+  \takeaway{「好みの強さ」「可変長コンテキスト」に対応し、より柔軟な好みを表現することを目指す}
+\end{frame}
+
+\begin{frame}{好みの定義}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \raggedright
+  {\footnotesize\color{body} 好みの定義}
+  \centering
+  \[
+    \xi=(\tau^{(1)},\tau^{(2)},\alpha)
+  \]
+  \raggedright
+  \centering
+  {\footnotesize\color{body}
+  $\tau^{(1)}$：好まれる地形\quad
+  $\tau^{(2)}$：好まれない地形\quad
+  $\alpha$：どのくらい好ましいか}
+
+  \vspace{0.45em}
+  \raggedright
+  {\footnotesize\color{body} $\alpha$ を定義するBradley-Terryモデル}
+  \[
+    \frac{\alpha+1}{2}
+    =
+    \frac{\exp\{H(\tau^{(2)})\}}{\exp\{H(\tau^{(1)})\}+\exp\{H(\tau^{(2)})\}}
+    =
+    \sigma\bigl(H(\tau^{(2)})-H(\tau^{(1)})\bigr)
+  \]
+  {\footnotesize\color{body}
+  $H(\,\cdot\,)$：人の好みによる地形コスト\quad
+  $\tau^{(1)}$：好まれる地形\quad
+  $\tau^{(2)}$：好まれない地形\quad
+  $\sigma(\,\cdot\,)$：シグモイド関数}
+
+  \takeaway{2つの地形の地形コスト差を確立的に埋め込むことで、$0\le\alpha\le 1$ で好みの強さを定義する}
+\end{frame}
+
+\begin{frame}{モデルアーキテクチャ}
+  \source{Mao et al., IEEE RA-L, 2025；Mao et al., arXiv:2511.11529, 2025}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=48mm,keepaspectratio]{pacer_model.png}\\[0.25em]
+      {\scriptsize PACER(1本目)}
+    \end{column}
+    \hfill
+    \begin{column}{0.50\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=48mm,keepaspectratio]{spacer_model.png}\\[0.25em]
+      {\scriptsize SPACER(2本目)}
+    \end{column}
+  \end{columns}
+
+  \takeaway{PACERは固定長の好みエンコーダ，SPACERはVAEとCross Attentionで可変長コンテキストを扱う．}
+\end{frame}
+
+\begin{frame}{モデルアーキテクチャ}
+  \source{Mao et al., IEEE RA-L, 2025；Mao et al., arXiv:2511.11529, 2025}
+  \centering
+  \includegraphics[width=\textwidth,height=58mm,keepaspectratio]{arch_annotated.png}
+\end{frame}
+
+\begin{frame}{コンテキスト}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.54\textwidth}
+      {\footnotesize\color{body}
+      {\color{cbluett}\bfseries 【生のコンテキスト】}\par
+      \li 画像 $\tau^{(1)}$：好ましい画像
+      \li 画像 $\tau^{(2)}$：好ましくない画像
+      \li 嗜好の強度 $\alpha$
+      \par\vspace{0.28em}
+      {\color{corangett}\bfseries 【パラメータ】}\par
+      \li 学習可能なバイアスベクトル
+      \lii $v_{\mathrm{strong}}$：強い嗜好関係を表すときのバイアス
+      \lii $v_{\mathrm{weak}}$：弱い嗜好関係を表すときのバイアス
+      \par\vspace{0.28em}
+      {\color{cgreentt}\bfseries 【入力する嗜好】}\par
+      \li $F_I(\tau_i^{(1)})$，$F_I(\tau_i^{(2)})$：地形コンテキスト画像の特徴量
+      \li $\alpha_i v_{\mathrm{strong}}+(1-\alpha_i)v_{\mathrm{weak}}$：嗜好の強さに応じたバイアス}
+    \end{column}
+    \hfill
+    \begin{column}{0.44\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=46.5mm,keepaspectratio]{spacer_pref_encoder.png}
+    \end{column}
+  \end{columns}
+
+  \centering
+  {\scriptsize
+  \setlength{\abovedisplayskip}{1pt}%
+  \setlength{\belowdisplayskip}{1pt}%
+  \[
+    F_{\Xi}(\Xi)
+    =
+    \bigl[
+      F_I(\tau_i^{(1)}),\;
+      F_I(\tau_i^{(2)}),\;
+      \alpha_i v_{\mathrm{strong}}+(1-\alpha_i)v_{\mathrm{weak}}
+    \bigr]_{i=1}^{K}
+  \]}
+
+  \takeaway{VAEによってエンコードされた画像と、嗜好の強さに応じた重みをコンテキストとする}
+\end{frame}
+
+\begin{frame}{Latent UNetとCross Attention}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  {\footnotesize\color{body}
+  {\color{cbluett}\bfseries 【入力画像のフロー】}\par
+  \li VAEエンコーダによって特徴量にエンコードされる
+  \li Latent UNETを通った特徴量はVAEデコーダによってコストマップにデコードされる}
+  \vspace{0.08em}
+  \centering
+  \includegraphics[width=0.90\textwidth,height=19.5mm,keepaspectratio]{spacer_unet.png}
+
+  \vspace{0.08em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      {\footnotesize\color{body}
+      {\color{corangett}\bfseries 【Cross Attention】}\par
+      \li Cross Attentionをとって地形スコアを決定
+      \lii $K$個のコンテキスト
+      \lii 入力画像の特徴量}
+    \end{column}
+    \hfill
+    \begin{column}{0.50\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=18.5mm,keepaspectratio]{spacer_crossattn.png}
+    \end{column}
+  \end{columns}
+
+  \takeaway{画像の特徴量とコンテキストの特徴量のCross Attentionを複数回とって、コストマップを生成}
+\end{frame}
+
+\begin{frame}{損失関数}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \[
+    \mathcal{L}=\mathcal{L}_1+\lambda\mathcal{L}_2
+  \]
+  {\footnotesize\color{body}
+  $\mathcal{L}_1$：嗜好の再構成。1枚の画像中にある2つの領域の平均コスト差を $\alpha$ で指定したとおりにする}
+  \[
+    \mathcal{L}_1
+    =
+    \sum_{i\le|\Xi|}
+    \mathcal{L}_{\delta}\!\left(
+      \mu_{s_i^{(2)}}(\hat{C})-\mu_{s_i^{(1)}}(\hat{C}),\;
+      \sigma^{-1}\!\left(\frac{\alpha_i+1}{2}\right)
+    \right)
+  \]
+
+  \vspace{0.25em}
+  {\footnotesize\color{body}
+  $\mathcal{L}_2$：ピクセル単位の再構成。各ピクセルで予測コストと正解コストが等しくなるようにする}
+  \[
+    \mathcal{L}_2=\mathcal{L}_{\delta}(\hat{C},C_T)
+  \]
+
+  \takeaway{嗜好の再構成と画素単位の再構成を合わせて，好みどおりのコストマップを学ぶ．}
+\end{frame}
+
+\begin{frame}{学習データセット}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \[
+    \mathcal{D}
+    =
+    \bigl\{(I_i,\Xi_i,S_i,C_{T_i})\bigr\}_{i=1}^{n}
+  \]
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.4\textwidth}
+      {\footnotesize\color{body}
+      \li $I$：画像
+      \li $\Xi_i$：嗜好コンテキスト}
+    \end{column}
+    \hfill
+    \begin{column}{0.6\textwidth}
+      {\footnotesize\color{body}
+      \li $S$：地面クラスとセグメンテーションマスク(学習時のみ)
+      \li $C_T$：正解コストマップ(学習時のみ)}
+    \end{column}
+  \end{columns}
+
+  \centering
+  \includegraphics[width=0.88\textwidth,height=16.2mm,keepaspectratio]{spacer_training.png}
+
+  \raggedright
+  {\scriptsize\color{body}
+  セグメンテーション画像の各領域を、ランダムな地面クラスと地形のセットで埋めることで、$I$ と $C_T$ を用意する}
+
+  \takeaway{学習時は合成画像を使うことで、地形の種類しかない実画像データだけでトレーニングを行う}
+\end{frame}
+
+\begin{frame}{実験1：コストマップの精度}
+  \source{Mao et al., arXiv:2511.11529, 2025, Table~I}
+  {\scriptsize\color{muted}\bfseries 【比較手法】}\par\vspace{0.02em}
+  \centering
+  {\scriptsize
+  \setlength{\tabcolsep}{2.8pt}
+  \renewcommand{\arraystretch}{0.82}
+  \begin{tabular}{L{28mm} L{28mm} L{36mm} L{36mm}}
+    \tabhead{} & \tabhead{学習画像} & \tabhead{コンテキスト} & \tabhead{適用環境の実世界画像} \\
+    Segmentation GT & 実世界画像 & なし & 学習時(大量) \\
+    \rowcolor{tabrow}
+    SPACER & 合成画像 & 実世界画像(未知) & コンテキストのみ \\
+    PACER & 実世界画像 & 実世界画像(未知) & コンテキストのみ \\
+    \rowcolor{tabrow}
+    Segmentation & 合成画像 & なし & なし \\
+  \end{tabular}}
+
+  \vspace{0.02em}
+  {\scriptsize\color{muted}\bfseries 【結果】}\par\vspace{0.01em}
+  \includegraphics[width=\textwidth,height=31.1mm,keepaspectratio]{spacer_tab1.png}
+
+  \takeaway{適用環境の画像(コンテキスト)が少なくても動くモデルの中で、SPACERは最も精度が高い}
+\end{frame}
+
+\begin{frame}{実験2：経路計画の精度}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \infocard[blue][20mm]{【実験設定】}{%
+    \li 7つの環境で $A^{*}$ プランニング
+    \lii E1～E3：典型的地形
+    \lii E4～E7：非典型的、OOD地形}
+  \vspace{0.4em}
+  \infocard[orange][28mm]{【評価指標】}{%
+    \li Hausdorff距離：最適経路 $\bar{\Gamma}$ と予測経路 $\Gamma$ のズレ
+    \li 正解マップ $\bar{C}$ 上でのRegret
+    \lieq{$\rho^{*}=\bar{C}(\Gamma)-\bar{C}(\bar{\Gamma})$}
+    \li 予測マップ $C$ 上でのRegret
+    \lieq{$\hat{\rho}=C(\bar{\Gamma})-C(\Gamma)$}}
+
+  \takeaway{経路のズレと，正解マップ・予測マップ上のRegretで計画精度を見る．}
+\end{frame}
+
+\begin{frame}{実験2：経路計画の精度}
+  \source{Mao et al., arXiv:2511.11529, 2025, Table~II・III・IV}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.62\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=16.4mm,keepaspectratio]{spacer_tab2.png}\\[0.10em]
+      \includegraphics[width=\linewidth,height=16.4mm,keepaspectratio]{spacer_tab3.png}\\[0.10em]
+      \includegraphics[width=\linewidth,height=16.4mm,keepaspectratio]{spacer_tab4.png}
+    \end{column}
+    \hfill
+    \begin{column}{0.36\textwidth}
+      {\footnotesize\color{body}
+      \li Hausdorff距離
+      \lii SPACERがほとんどの指標で上位
+      \li 正解マップ $\bar{C}$ 上でのRegret
+      \lii SPACERが多くの環境で最小
+      \li 予測マップ $C$ 上でのRegret
+      \lii 多くの環境で最小はCLIPSeg
+      \lii CLIPSegは未知環境で発散}
+    \end{column}
+  \end{columns}
+
+  \takeaway{特に正解マップ上でのRegretが最も小さく、正解マップでは良い行動をできていることがわかる}
+\end{frame}
+
+\begin{frame}{まとめ}
+  \source{Mao et al., arXiv:2511.11529, 2025}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \infocard[green][28mm]{【結論】}{%
+        \li OOD環境でも地形コストをゼロショットできめ細かく制御できる
+        \li 固定された意味クラスの制約や柔軟性の高い嗜好表現を実現した}
+    \end{column}
+    \hfill
+    \begin{column}{0.46\textwidth}
+      \infocard[orange][36mm]{【リミテーションと課題】}{%
+        \li マスク画像の精度や検出漏れ、セグメンテーション領域の曖昧さに依存している
+        \li 実機に適用してクローズループ実行はしていない
+        \li 深度などのマルチモーダル情報を取り入れたコストマップ生成の検討}
+    \end{column}
+  \end{columns}
+
+  \takeaway{SPACERは，好みの強さと可変長コンテキストで地形コストを柔軟に制御する．}
+\end{frame}
+
+\end{document}
